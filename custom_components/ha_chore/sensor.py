@@ -6,6 +6,7 @@ from datetime import datetime, time
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -26,6 +27,26 @@ def _device_info(entry_id: str) -> DeviceInfo:
     )
 
 
+def _remove_entity(entity: ChoreTaskSensor) -> None:
+    """从实体注册表移除已删除任务对应的实体。
+
+    ``Entity.async_remove()`` 在存在有效注册表条目时只会把状态置为
+    unavailable，注册表条目会长期残留。这里直接删除注册表条目，实体会通过
+    ``_async_registry_updated`` 自行完成状态移除。
+    """
+    entity_id = entity.entity_id
+    entity_hass = entity.hass
+    if entity_id is None or entity_hass is None:
+        # 实体尚未完成 add，既无状态也无注册表条目，无需处理。
+        return
+    registry = er.async_get(entity_hass)
+    if registry.async_get(entity_id) is None:
+        # 注册表条目已不存在，交给实体自身清理残留状态即可。
+        entity_hass.async_create_task(entity.async_remove())
+        return
+    registry.async_remove(entity_id)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -40,7 +61,7 @@ async def async_setup_entry(
         current = set(manager.tasks)
         for task_id in list(known):
             if task_id not in current:
-                hass.async_create_task(known.pop(task_id).async_remove())
+                _remove_entity(known.pop(task_id))
         new_entities = [
             ChoreTaskSensor(coordinator, entry.entry_id, task_id)
             for task_id in current

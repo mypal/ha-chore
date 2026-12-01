@@ -1,8 +1,11 @@
 from datetime import date, datetime, time, timezone
 
 from freezegun import freeze_time
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ha_chore.const import DOMAIN
 from custom_components.ha_chore.coordinator import ChoreCoordinator
 from custom_components.ha_chore.manager import ChoreManager
 from custom_components.ha_chore.models import Reminders
@@ -10,6 +13,7 @@ from custom_components.ha_chore.sensor import (
     ChoreNextDueSensor,
     ChoreOverdueCountSensor,
     ChoreTaskSensor,
+    async_setup_entry,
 )
 from custom_components.ha_chore.settings import Settings
 from custom_components.ha_chore.store import ChoreStore
@@ -84,3 +88,41 @@ async def test_aggregate_sensors(hass):
         assert next_due.native_value == dt_util.start_of_local_day(
             datetime.combine(date(2026, 11, 1), time.min)
         )
+
+
+async def test_delete_task_removes_registry_entry(hass):
+    coordinator = await make_coordinator(hass)
+    hass.data[DOMAIN] = coordinator
+    entry = MockConfigEntry(domain=DOMAIN)
+    registry = er.async_get(hass)
+    added: dict[str, ChoreTaskSensor] = {}
+
+    def add_entities(entities, update_before_add=False):
+        # 轻量模拟实体平台：把实体登记进注册表并回填 entity_id。
+        for entity in entities:
+            entity.hass = hass
+            registry_entry = registry.async_get_or_create(
+                "sensor",
+                DOMAIN,
+                entity.unique_id,
+                suggested_object_id=entity.unique_id,
+            )
+            entity.entity_id = registry_entry.entity_id
+            added[entity.unique_id] = entity
+
+    task = await coordinator.manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        due_date="2026-12-08",
+        now=NOW,
+    )
+
+    await async_setup_entry(hass, entry, add_entities)
+
+    entity_id = added[task.id].entity_id
+    assert registry.async_get(entity_id) is not None
+
+    await coordinator.manager.async_delete(task.id)
+
+    assert registry.async_get(entity_id) is None
