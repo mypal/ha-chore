@@ -48,5 +48,5 @@ async def test_frontend_skips_when_asset_missing(hass):
 
 def test_frontend_asset_path_constant():
     assert FRONTEND_URL.startswith("/")
-    assert VERSION == "0.1.0"
+    assert VERSION == "0.1.1"
     assert (ROOT / "custom_components" / "ha_chore" / "www").is_dir()

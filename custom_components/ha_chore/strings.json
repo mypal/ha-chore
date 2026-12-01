@@ -13,6 +13,9 @@
         }
       }
     },
+    "error": {
+      "invalid_settings": "设置无效：检查时刻应为 HH:MM，提醒天数必须是 0-365 的逗号分隔整数。"
+    },
     "abort": {
       "already_configured": "周期任务集成已配置。"
     }
@@ -29,6 +32,9 @@
           "startup_catch_up": "启动时补偿逾期事件"
         }
       }
+    },
+    "error": {
+      "invalid_settings": "设置无效：检查时刻应为 HH:MM，提醒天数必须是 0-365 的逗号分隔整数。"
     }
   }
 }

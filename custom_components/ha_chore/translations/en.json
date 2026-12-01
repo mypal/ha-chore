@@ -13,6 +13,9 @@
         }
       }
     },
+    "error": {
+      "invalid_settings": "Invalid settings: check time must be HH:MM and reminder days must be comma-separated integers between 0 and 365."
+    },
     "abort": {
       "already_configured": "The chore integration is already configured."
     }
@@ -29,6 +32,9 @@
           "startup_catch_up": "Catch up overdue events on startup"
         }
       }
+    },
+    "error": {
+      "invalid_settings": "Invalid settings: check time must be HH:MM and reminder days must be comma-separated integers between 0 and 365."
     }
   }
 }

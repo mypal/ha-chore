@@ -19,27 +19,18 @@ from .const import (
 from .settings import parse_days, parse_time
 
 
-def _validate_time(value: str) -> str:
-    parse_time(value)
-    return value
-
-
-def _validate_days(value: str) -> str:
-    return ",".join(str(day) for day in parse_days(value))
-
-
 def _schema(defaults: dict[str, Any]) -> vol.Schema:
+    # 字段只使用 HA 可序列化的基础类型；具体校验放在步骤里执行，
+    # 避免 HA 2026.11 的 probatio 无法序列化自定义校验函数而返回 500。
     return vol.Schema(
         {
-            vol.Required(CONF_CHECK_TIME, default=defaults[CONF_CHECK_TIME]): vol.All(
-                str, _validate_time
-            ),
+            vol.Required(CONF_CHECK_TIME, default=defaults[CONF_CHECK_TIME]): str,
             vol.Required(
                 CONF_DEFAULT_BEFORE_DAYS, default=defaults[CONF_DEFAULT_BEFORE_DAYS]
-            ): vol.All(str, _validate_days),
+            ): str,
             vol.Required(
                 CONF_DEFAULT_OVERDUE_DAYS, default=defaults[CONF_DEFAULT_OVERDUE_DAYS]
-            ): vol.All(str, _validate_days),
+            ): str,
             vol.Required(
                 CONF_HISTORY_LIMIT, default=defaults[CONF_HISTORY_LIMIT]
             ): selector.NumberSelector(
@@ -57,8 +48,10 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
 
 
 def _options_from_input(user_input: dict[str, Any]) -> dict[str, Any]:
+    check_time = user_input[CONF_CHECK_TIME]
+    parse_time(check_time)
     return {
-        CONF_CHECK_TIME: user_input[CONF_CHECK_TIME],
+        CONF_CHECK_TIME: check_time,
         CONF_DEFAULT_BEFORE_DAYS: ",".join(
             str(day) for day in parse_days(user_input[CONF_DEFAULT_BEFORE_DAYS])
         ),
@@ -76,12 +69,17 @@ class HaChoreConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
-        if user_input is None:
-            return self.async_show_form(step_id="user", data_schema=_schema(DEFAULT_OPTIONS))
-        return self.async_create_entry(
-            title="周期任务",
-            data={},
-            options=_options_from_input(user_input),
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                options = _options_from_input(user_input)
+            except (TypeError, ValueError):
+                errors["base"] = "invalid_settings"
+            else:
+                return self.async_create_entry(title="周期任务", data={}, options=options)
+        defaults = {**DEFAULT_OPTIONS, **(user_input or {})}
+        return self.async_show_form(
+            step_id="user", data_schema=_schema(defaults), errors=errors
         )
 
     @staticmethod
@@ -91,7 +89,19 @@ class HaChoreConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class HaChoreOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        if user_input is None:
-            current = {**DEFAULT_OPTIONS, **self.config_entry.options}
-            return self.async_show_form(step_id="init", data_schema=_schema(current))
-        return self.async_create_entry(title="", data=_options_from_input(user_input))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                options = _options_from_input(user_input)
+            except (TypeError, ValueError):
+                errors["base"] = "invalid_settings"
+            else:
+                return self.async_create_entry(title="", data=options)
+        current = {
+            **DEFAULT_OPTIONS,
+            **self.config_entry.options,
+            **(user_input or {}),
+        }
+        return self.async_show_form(
+            step_id="init", data_schema=_schema(current), errors=errors
+        )
