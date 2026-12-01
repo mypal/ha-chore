@@ -35,11 +35,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     coordinator = ChoreCoordinator(hass, store, manager, settings, config_entry=entry)
     hass.data[DOMAIN] = coordinator
-    # 立即注册清理回调：若后续转发平台或协调器启动抛异常，setup 失败清理也能
-    # 移除半初始化的协调器。pop 是幂等的，与 async_unload_entry 中的 pop 可共存。
+    # 正常卸载路径由 async_on_unload 回调兜底移除协调器（pop 幂等，与
+    # async_unload_entry 中的 pop 可共存）。
     entry.async_on_unload(lambda: hass.data.pop(DOMAIN, None))
-    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
-    await coordinator.async_setup()
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+        await coordinator.async_setup()
+    except Exception:
+        # HA 的通用异常分支不会执行 async_on_unload，必须显式清理半初始化
+        # 协调器，避免 setup 失败后 DOMAIN 与定时器残留在 hass.data 中。
+        hass.data.pop(DOMAIN, None)
+        await coordinator.async_shutdown()
+        raise
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
