@@ -205,4 +205,46 @@ describe("HaChoreCard", () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(getCalls).toHaveLength(2);
   });
+
+  it("places a compact add button in the card header and uses updated row styles", async () => {
+    const { hass, push } = makeHass();
+    const card = await fixture<HaChoreCard>(html`<ha-chore-card .hass=${hass}></ha-chore-card>`);
+    card.setConfig({});
+    await card.updateComplete;
+    push(snapshot);
+    await card.updateComplete;
+
+    const addInHeader = card.shadowRoot!.querySelector(".header button.add");
+    expect(addInHeader).not.toBeNull();
+
+    const styles = HaChoreCard.styles.cssText;
+    expect(styles).not.toContain("inset 3px 0 0");
+    expect(styles).not.toContain("var(--success-color");
+    expect(styles).toMatch(/\.complete\s*\{[^}]*color:\s*var\(--secondary-text-color/);
+    expect(styles).toMatch(/\.add\s*\{[^}]*width:\s*28px/);
+    expect(styles).toMatch(/\.header-main\s*\{[^}]*display:\s*flex/);
+  });
+
+  it("passes existing categories and tags from snapshot to the form dialog", async () => {
+    const { hass, push } = makeHass();
+    const card = await fixture<HaChoreCard>(html`<ha-chore-card .hass=${hass}></ha-chore-card>`);
+    card.setConfig({});
+    await card.updateComplete;
+    push({
+      server_date: "2026-12-01",
+      tasks: [
+        task({ task_id: "a", category: "清洁", tags: ["周末", "客厅"] }),
+        task({ task_id: "b", category: "财务", tags: ["周末", "月度"] }),
+      ],
+    });
+    await card.updateComplete;
+
+    card.shadowRoot!.querySelector<HTMLButtonElement>(".header button.add")!.click();
+    await card.updateComplete;
+
+    const dialog = card.shadowRoot!.querySelector("ha-chore-form-dialog") as any;
+    expect(dialog.open).toBe(true);
+    expect(dialog.existingCategories).toEqual(["清洁", "财务"]);
+    expect(dialog.existingTags).toEqual(["周末", "客厅", "月度"]);
+  });
 });

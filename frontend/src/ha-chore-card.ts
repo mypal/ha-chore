@@ -213,16 +213,19 @@ export class HaChoreCard extends LitElement {
     const tasks = this._snapshot?.tasks ?? [];
     const counts = summarize(tasks);
     const facets = collectFacets(tasks);
+    const existingCategories = facets.filter((facet) => facet.type === "category").map((facet) => facet.value);
+    const existingTags = facets.filter((facet) => facet.type === "tag").map((facet) => facet.value);
     const visible = sortTasks(filterTasks(tasks, this._filter, this._facet));
     return html`
       <ha-card class=${this.config?.compact ? "compact" : ""}>
         <div class="header">
-          <div>
+          <div class="header-main">
             <div class="title">${this.config?.title ?? t(language, "title")}</div>
             ${this.config?.show_summary === false
               ? nothing
               : html`<div class="summary">${summaryText(tasks, language ?? "en")}</div>`}
           </div>
+          <button class="add" aria-label=${t(language, "addTask")} @click=${this._openCreate}>＋</button>
         </div>
         <div class="filters">
           ${this._renderFilterButton("all", t(language, "all"), tasks.length)}
@@ -251,7 +254,6 @@ export class HaChoreCard extends LitElement {
             : visible.length === 0
               ? html`<div class="state">${t(language, tasks.length === 0 ? "noTasks" : "noMatches")}</div>`
               : html`<div class="list">${visible.map((task) => this._renderRow(task, language))}</div>`}
-        <button class="add" aria-label=${t(language, "addTask")} @click=${this._openCreate}>＋</button>
       </ha-card>
       <ha-chore-complete-dialog
         .hass=${this.hass}
@@ -273,6 +275,8 @@ export class HaChoreCard extends LitElement {
       <ha-chore-form-dialog
         .hass=${this.hass}
         .task=${this._formTask ?? undefined}
+        .existingCategories=${existingCategories}
+        .existingTags=${existingTags}
         .open=${this._formOpen}
         @closed=${() => (this._formOpen = false)}
         @saved=${() => {
@@ -296,23 +300,46 @@ export class HaChoreCard extends LitElement {
     .header {
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       padding: 14px 16px 8px;
     }
-    .title { font-size: 15px; font-weight: 600; }
-    .summary { font-size: 11px; color: var(--secondary-text-color); margin-top: 2px; }
+    .header-main {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .summary {
+      font-size: 11px;
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
     .add {
-      position: absolute;
-      right: 16px;
-      bottom: 16px;
-      width: 44px;
-      height: 44px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       border: none;
       background: var(--primary-color);
       color: var(--text-primary-color, #fff);
-      font-size: 22px;
+      font-size: 16px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
       cursor: pointer;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
     }
     .filters {
       display: flex;
@@ -360,7 +387,7 @@ export class HaChoreCard extends LitElement {
     }
     .chip.active { border-color: var(--primary-color); color: var(--primary-color); }
     .chip { flex-shrink: 0; }
-    .list { padding: 0 8px 56px; }
+    .list { padding: 0 8px 10px; }
     .task-row {
       display: flex;
       align-items: center;
@@ -372,8 +399,10 @@ export class HaChoreCard extends LitElement {
     .task-row:hover { background: var(--secondary-background-color, rgba(127, 127, 127, 0.06)); }
     .task-row.overdue {
       background: rgba(229, 72, 77, 0.1);
-      box-shadow: inset 3px 0 0 var(--error-color, #c62828);
       margin-bottom: 2px;
+    }
+    .task-row.overdue:hover {
+      background: rgba(229, 72, 77, 0.15);
     }
     ha-card.compact .task-row { padding-top: 6px; padding-bottom: 6px; }
     ha-card.compact .meta { display: none; }
@@ -399,9 +428,17 @@ export class HaChoreCard extends LitElement {
       border-radius: 8px;
       border: 1px solid var(--divider-color);
       background: none;
-      color: var(--success-color, #2ea043);
+      color: var(--secondary-text-color, #8c8c8c);
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
       cursor: pointer;
       flex-shrink: 0;
+    }
+    .complete:hover {
+      background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
     }
     .state { padding: 22px 16px; text-align: center; font-size: 12px; color: var(--secondary-text-color); }
     .state.error { color: var(--error-color); }

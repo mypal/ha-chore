@@ -312,4 +312,115 @@ describe("TaskFormDialog", () => {
     expect(saved).toHaveBeenCalledOnce();
     expect(closed).toHaveBeenCalledOnce();
   });
+
+  it("shows existing categories on focus and selects one on click", async () => {
+    const hass = makeHass((message) => {
+      if (message.type === "ha_chore/preview_schedule") return { next_due: "2026-12-11" };
+      return { task: monthlyTask() };
+    });
+    const element = await fixture<TaskFormDialog>(html`
+      <ha-chore-form-dialog
+        .open=${true}
+        .hass=${hass}
+        .existingCategories=${["清洁", "财务", "植物"]}
+      ></ha-chore-form-dialog>
+    `);
+    await element.updateComplete;
+
+    const categoryInput = input(element, ".field-category");
+    expect(element.shadowRoot!.querySelector(".category-dropdown")).toBeNull();
+
+    categoryInput.dispatchEvent(new FocusEvent("focus"));
+    await element.updateComplete;
+
+    const items = [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>(".category-dropdown .dropdown-item")];
+    expect(items.map((item) => item.textContent!.trim())).toEqual(["清洁", "财务", "植物"]);
+
+    categoryInput.value = "财";
+    categoryInput.dispatchEvent(new Event("input"));
+    await element.updateComplete;
+
+    const filtered = [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>(".category-dropdown .dropdown-item")];
+    expect(filtered.map((item) => item.textContent!.trim())).toEqual(["财务"]);
+
+    filtered[0].click();
+    await element.updateComplete;
+    expect(categoryInput.value).toBe("财务");
+    expect(element.shadowRoot!.querySelector(".category-dropdown")).toBeNull();
+  });
+
+  it("shows unselected existing tags on focus and adds clicked tags", async () => {
+    const hass = makeHass((message) => {
+      if (message.type === "ha_chore/preview_schedule") return { next_due: "2026-12-11" };
+      return { task: monthlyTask() };
+    });
+    const element = await fixture<TaskFormDialog>(html`
+      <ha-chore-form-dialog
+        .open=${true}
+        .hass=${hass}
+        .existingTags=${["周末", "客厅", "月度"]}
+      ></ha-chore-form-dialog>
+    `);
+    await element.updateComplete;
+
+    const tagInput = input(element, ".tag-input");
+    tagInput.dispatchEvent(new FocusEvent("focus"));
+    await element.updateComplete;
+
+    const items = [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tags-dropdown .dropdown-item")];
+    expect(items.map((item) => item.textContent!.trim())).toEqual(["周末", "客厅", "月度"]);
+
+    items[0].click();
+    await element.updateComplete;
+
+    const remaining = [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tags-dropdown .dropdown-item")];
+    expect(remaining.map((item) => item.textContent!.trim())).toEqual(["客厅", "月度"]);
+
+    input(element, ".field-name").value = "擦窗";
+    input(element, ".field-name").dispatchEvent(new Event("input"));
+    await element.updateComplete;
+    element.shadowRoot!.querySelector<HTMLButtonElement>(".save")!.click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(hass.connection.sendMessagePromise).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "ha_chore/create",
+        tags: ["周末"],
+      }),
+    );
+  });
+
+  it("closes category and tag dropdowns on Escape or blur", async () => {
+    const hass = makeHass((message) => {
+      if (message.type === "ha_chore/preview_schedule") return { next_due: "2026-12-11" };
+      return { task: monthlyTask() };
+    });
+    const element = await fixture<TaskFormDialog>(html`
+      <ha-chore-form-dialog
+        .open=${true}
+        .hass=${hass}
+        .existingCategories=${["清洁"]}
+        .existingTags=${["周末"]}
+      ></ha-chore-form-dialog>
+    `);
+    await element.updateComplete;
+
+    const categoryInput = input(element, ".field-category");
+    categoryInput.dispatchEvent(new FocusEvent("focus"));
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".category-dropdown")).not.toBeNull();
+
+    categoryInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".category-dropdown")).toBeNull();
+
+    const tagInput = input(element, ".tag-input");
+    tagInput.dispatchEvent(new FocusEvent("focus"));
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".tags-dropdown")).not.toBeNull();
+
+    tagInput.dispatchEvent(new FocusEvent("blur"));
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector(".tags-dropdown")).toBeNull();
+  });
 });

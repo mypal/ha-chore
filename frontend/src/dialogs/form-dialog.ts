@@ -20,12 +20,16 @@ export class TaskFormDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) task?: TaskSummary;
   @property({ attribute: false }) hass?: HassLike;
+  @property({ attribute: false }) existingCategories: string[] = [];
+  @property({ attribute: false }) existingTags: string[] = [];
 
   @state() private _name = "";
   @state() private _icon = "mdi:calendar-check";
   @state() private _category = "";
+  @state() private _categoryOpen = false;
   @state() private _tagList: string[] = [];
   @state() private _tagDraft = "";
+  @state() private _tagsOpen = false;
   @state() private _type: RecurrenceType = "after_completion";
   @state() private _preset: Preset = "monthly";
   @state() private _interval = 7;
@@ -157,6 +161,40 @@ export class TaskFormDialog extends LitElement {
       padding: 3px;
       outline: none;
     }
+    .dropdown-wrap { position: relative; }
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      max-height: 160px;
+      overflow-y: auto;
+      background: var(--card-background-color, #fff);
+      border: 1px solid var(--divider-color);
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      z-index: 5;
+      padding: 4px;
+    }
+    .dropdown-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 9px;
+      border: none;
+      border-radius: 7px;
+      background: none;
+      color: var(--primary-text-color);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .dropdown-item:hover {
+      background: var(--secondary-background-color, rgba(127, 127, 127, 0.12));
+    }
+    .dropdown-item.selected {
+      color: var(--primary-color);
+      font-weight: 600;
+    }
     .hint { font-size: 10px; color: var(--secondary-text-color); margin-top: 4px; }
     .preview {
       padding: 9px 10px;
@@ -246,8 +284,10 @@ export class TaskFormDialog extends LitElement {
     this._name = "";
     this._icon = "mdi:calendar-check";
     this._category = "";
+    this._categoryOpen = false;
     this._tagList = [];
     this._tagDraft = "";
+    this._tagsOpen = false;
     if (!task) {
       this._lastCompleted = todayIso();
       return;
@@ -355,15 +395,51 @@ export class TaskFormDialog extends LitElement {
     }
   }
 
-  private _addTag(): void {
-    const tag = this._tagDraft.trim();
-    if (!tag) return;
+  private _selectTag(tag: string): void {
     if (!this._tagList.includes(tag)) this._tagList = [...this._tagList, tag];
     this._tagDraft = "";
   }
 
+  private _addTag(): void {
+    const tag = this._tagDraft.trim();
+    if (!tag) return;
+    this._selectTag(tag);
+  }
+
   private _removeTag(tag: string): void {
     this._tagList = this._tagList.filter((value) => value !== tag);
+  }
+
+  private _filteredOptions(options: string[], query: string, exclude: string[] = []): string[] {
+    const needle = query.trim().toLowerCase();
+    return options.filter(
+      (item) => !exclude.includes(item) && (!needle || item.toLowerCase().includes(needle)),
+    );
+  }
+
+  private _renderDropdown(
+    className: string,
+    options: string[],
+    onSelect: (value: string) => void,
+    selectedValue?: string,
+  ) {
+    if (options.length === 0) return nothing;
+    return html`
+      <div class="dropdown ${className}">
+        ${options.map(
+          (option) => html`
+            <button
+              type="button"
+              class="dropdown-item ${option === selectedValue ? "selected" : ""}"
+              @mousedown=${(event: Event) => event.preventDefault()}
+              @click=${() => onSelect(option)}
+            >
+              ${option}
+            </button>
+          `,
+        )}
+      </div>
+    `;
   }
 
   private _addReminder(kind: "before" | "overdue"): void {
@@ -578,34 +654,72 @@ export class TaskFormDialog extends LitElement {
             <div class="row">
               <div class="field">
                 <label>${t(language, "categoryLabel")}</label>
-                <input
-                  type="text"
-                  .value=${this._category}
-                  @input=${(event: Event) => (this._category = (event.target as HTMLInputElement).value)}
-                />
+                <div class="dropdown-wrap">
+                  <input
+                    class="field-category"
+                    type="text"
+                    .value=${this._category}
+                    @focus=${() => (this._categoryOpen = true)}
+                    @blur=${() => (this._categoryOpen = false)}
+                    @input=${(event: Event) => {
+                      this._category = (event.target as HTMLInputElement).value;
+                      this._categoryOpen = true;
+                    }}
+                    @keydown=${(event: KeyboardEvent) => {
+                      if (event.key === "Escape") this._categoryOpen = false;
+                    }}
+                  />
+                  ${this._categoryOpen
+                    ? this._renderDropdown(
+                        "category-dropdown",
+                        this._filteredOptions(this.existingCategories, this._category),
+                        (value) => {
+                          this._category = value;
+                          this._categoryOpen = false;
+                        },
+                        this._category.trim(),
+                      )
+                    : nothing}
+                </div>
               </div>
               <div class="field">
                 <label>${t(language, "tagsLabel")}</label>
-                <div class="tags">
-                  ${this._tagList.map(
-                    (tag) => html`<span class="tag">
-                      ${tag}
-                      <button type="button" @click=${() => this._removeTag(tag)}>×</button>
-                    </span>`,
-                  )}
-                  <input
-                    class="tag-input"
-                    type="text"
-                    placeholder=${t(language, "tagsHint")}
-                    .value=${this._tagDraft}
-                    @input=${(event: Event) => (this._tagDraft = (event.target as HTMLInputElement).value)}
-                    @keydown=${(event: KeyboardEvent) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        this._addTag();
-                      }
-                    }}
-                  />
+                <div class="dropdown-wrap">
+                  <div class="tags">
+                    ${this._tagList.map(
+                      (tag) => html`<span class="tag">
+                        ${tag}
+                        <button type="button" @click=${() => this._removeTag(tag)}>×</button>
+                      </span>`,
+                    )}
+                    <input
+                      class="tag-input"
+                      type="text"
+                      placeholder=${t(language, "tagsHint")}
+                      .value=${this._tagDraft}
+                      @focus=${() => (this._tagsOpen = true)}
+                      @blur=${() => (this._tagsOpen = false)}
+                      @input=${(event: Event) => {
+                        this._tagDraft = (event.target as HTMLInputElement).value;
+                        this._tagsOpen = true;
+                      }}
+                      @keydown=${(event: KeyboardEvent) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          this._addTag();
+                        } else if (event.key === "Escape") {
+                          this._tagsOpen = false;
+                        }
+                      }}
+                    />
+                  </div>
+                  ${this._tagsOpen
+                    ? this._renderDropdown(
+                        "tags-dropdown",
+                        this._filteredOptions(this.existingTags, this._tagDraft, this._tagList),
+                        (value) => this._selectTag(value),
+                      )
+                    : nothing}
                 </div>
               </div>
             </div>
