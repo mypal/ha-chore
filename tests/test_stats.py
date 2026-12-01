@@ -55,3 +55,12 @@ def test_current_streak_counts_from_latest():
         record(date(2025, 12, 8), -1),
     ]
     assert compute_stats(history).current_streak == 3
+
+
+def test_current_streak_uses_latest_completed_at_not_list_order():
+    # 补录会把较早日期 append 到尾部，连续按时必须按 completed_at 判定最近一条。
+    history = [
+        record(date(2025, 12, 1), -1),
+        record(date(2025, 11, 1), 5),
+    ]
+    assert compute_stats(history).current_streak == 1

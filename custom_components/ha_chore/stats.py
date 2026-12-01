@@ -20,6 +20,11 @@ class Stats:
 
 
 def compute_stats(history: Sequence[CompletionRecord]) -> Stats:
+    """由完成历史计算统计指标。
+
+    连续按时按 completed_at 从新到旧遍历，避免补录导致的列表尾部并非
+    最近一条完成记录；遇到逾期记录即停止累计。其余指标与历史顺序无关。
+    """
     total = len(history)
     if total == 0:
         return Stats(0, None, None, 0, None, None, None)
@@ -28,7 +33,7 @@ def compute_stats(history: Sequence[CompletionRecord]) -> Stats:
     avg_deviation = round(sum(record.deviation_days for record in history) / total, 1)
 
     streak = 0
-    for record in reversed(history):
+    for record in sorted(history, key=lambda r: r.completed_at, reverse=True):
         if record.deviation_days > 0:
             break
         streak += 1
