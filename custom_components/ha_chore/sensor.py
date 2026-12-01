@@ -11,6 +11,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 
 from .const import DOMAIN
 from .coordinator import ChoreCoordinator
@@ -99,6 +100,12 @@ class ChoreTaskSensor(_ChoreBaseSensor):
         self.task_id = task_id
         self._attr_translation_key = "task"
         self._attr_native_unit_of_measurement = "天"
+        # HA 2026 会把 object_id_base 拼上设备名，导致实体 ID 变成
+        # sensor.zhou_qi_ren_wu_<name>；显式指定 entity_id 以保持设计约定的
+        # sensor.<task>。已有注册表条目时 HA 会沿用原 entity_id。
+        task = coordinator.manager.tasks.get(task_id)
+        object_id = slugify(task.name) if task is not None else ""
+        self.entity_id = f"sensor.{object_id or task_id}"
 
     @property
     def _task(self) -> Task | None:
@@ -159,10 +166,10 @@ class ChoreOverdueCountSensor(_ChoreBaseSensor):
     _attr_name = "逾期任务数"
     _attr_unique_id = "chore_overdue_count"
 
-    @property
-    def suggested_object_id(self) -> str | None:
-        # 覆盖中文名称生成的拼音 object_id，按规格固定为 chore_overdue_count。
-        return "chore_overdue_count"
+    def __init__(self, coordinator: ChoreCoordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id)
+        # HA 2026 会给 object_id 拼设备名前缀；显式指定以保持规格要求的固定 ID。
+        self.entity_id = "sensor.chore_overdue_count"
 
     @property
     def native_value(self) -> int:
@@ -192,10 +199,10 @@ class ChoreNextDueSensor(_ChoreBaseSensor):
     _attr_unique_id = "chore_next_due"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    @property
-    def suggested_object_id(self) -> str | None:
-        # 覆盖中文名称生成的拼音 object_id，按规格固定为 chore_next_due。
-        return "chore_next_due"
+    def __init__(self, coordinator: ChoreCoordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id)
+        # HA 2026 会给 object_id 拼设备名前缀；显式指定以保持规格要求的固定 ID。
+        self.entity_id = "sensor.chore_next_due"
 
     @property
     def native_value(self):

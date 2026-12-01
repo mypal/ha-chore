@@ -4000,7 +4000,7 @@ npm run build
 {
   "name": "周期任务",
   "render_readme": true,
-  "homeassistant": "2024.7.0"
+  "homeassistant": "2026.10.0"
 }
 ```
 
@@ -4021,7 +4021,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
       - name: Install dependencies
         run: python -m pip install -r requirements_test.txt
       - name: Lint

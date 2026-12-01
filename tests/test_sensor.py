@@ -64,6 +64,19 @@ async def test_task_sensor_overdue_status(hass):
         assert sensor.extra_state_attributes["status"] == "overdue"
 
 
+async def test_task_sensor_entity_id_uses_task_name(hass):
+    coordinator = await make_coordinator(hass)
+    task = await coordinator.manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        due_date="2026-12-08",
+        now=NOW,
+    )
+    sensor = ChoreTaskSensor(coordinator, "entry", task.id)
+    assert sensor.entity_id == "sensor.tuo_di"
+
+
 async def test_aggregate_sensors(hass):
     coordinator = await make_coordinator(hass)
     await coordinator.manager.async_create(
@@ -83,6 +96,8 @@ async def test_aggregate_sensors(hass):
     with freeze_time("2026-12-01 09:00:00+00:00"):
         overdue = ChoreOverdueCountSensor(coordinator, "entry")
         next_due = ChoreNextDueSensor(coordinator, "entry")
+        assert overdue.entity_id == "sensor.chore_overdue_count"
+        assert next_due.entity_id == "sensor.chore_next_due"
         assert overdue.native_value == 1
         assert overdue.extra_state_attributes["tasks"][0]["name"] == "还信用卡"
         assert next_due.native_value == dt_util.start_of_local_day(

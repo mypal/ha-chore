@@ -334,7 +334,7 @@ data:
 - cron 或参数非法：服务端校验失败，不落库，返回可读错误。
 - 结构变更走 schema 迁移，未知字段保留，避免降级丢数据。
 - `manifest.json`：`iot_class` 为 `calculated`，依赖 `croniter`；`dependencies` 包含 `http`、`websocket_api`、`frontend`。
-- 最低 HA 版本 2024.7.0（使用 `async_register_static_paths`），CI 以最新稳定版为测试基准。
+- 最低 HA 版本 2026.10（开发与测试基线 2026.10.4），使用 Python 3.14。
 
 ### 5.8 自动化蓝图
 

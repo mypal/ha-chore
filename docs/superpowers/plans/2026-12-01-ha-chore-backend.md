@@ -6,7 +6,7 @@
 
 **Architecture:** Python 领域层（`models / schedule / stats / notifications / manager`）保持纯函数与纯数据，便于单测；`store` 负责 JSON 持久化；`coordinator` 把领域层接入 HA 的每日定时器、事件总线与实体刷新；`services` 与 `websocket_api` 是两个并列入口，共享同一套 `coordinator` 写操作。
 
-**Tech Stack:** Python 3.12、Home Assistant 2024.7+、`pytest-homeassistant-custom-component`、`croniter`、`ruff`。
+**Tech Stack:** Python 3.14、Home Assistant 2026.10+、`pytest-homeassistant-custom-component`、`croniter`、`ruff`。
 
 ## Global Constraints
 

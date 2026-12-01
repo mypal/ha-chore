@@ -1,8 +1,12 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="160" alt="周期任务 logo">
+</p>
+
 # 周期任务（ha-chore）
 
 Home Assistant 自定义集成：记录与展示周期性家务、维护与缴费任务，附带可增删改查的 Lovelace 卡片。
 
-最低支持 Home Assistant **2025.1.4**。
+最低支持 Home Assistant **2026.10.0**（开发与测试基线为 2026.10.4）。
 
 ## 功能
 
@@ -100,10 +104,10 @@ compact: false        # 隐藏分类文字并压缩行高
 
 ## 开发
 
-需要 Python 3.12 与 Node 20。
+需要 Python 3.14 与 Node 20。
 
 ```bash
-python -m pip install --pre -r requirements_test.txt
+python -m pip install -r requirements_test.txt
 python -m pytest -q
 ruff check custom_components tests
 
@@ -114,6 +118,6 @@ npm run typecheck
 npm run build
 ```
 
-`--pre` 不可省略：Home Assistant 2025.1.4 依赖预发布包 `aiohasupervisor==0.2.2b5`。
+测试基线为 Home Assistant 2026.10.4（由 `pytest-homeassistant-custom-component` 锁定）。
 
 构建产物 `custom_components/ha_chore/www/ha-chore-card.js` 需要随源码一起提交，集成加载后卡片可直接使用。

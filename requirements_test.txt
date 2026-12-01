@@ -1,7 +1,7 @@
-# pytest-homeassistant-custom-component 0.13.205 是最后一个支持 Python 3.12 的版本（HA 2025.1.4）
-# 安装命令：uv pip install --prerelease=allow -r requirements_test.txt
-# （homeassistant 2025.1.4 依赖预发布包 aiohasupervisor==0.2.2b5，需允许预发布版本）
-pytest-homeassistant-custom-component==0.13.205
+# 测试基线：Python 3.14 + Home Assistant 2026.10.4
+# 0.13.375 锁定 homeassistant==2026.10.4。
+# 安装命令：uv pip install -r requirements_test.txt
+pytest-homeassistant-custom-component==0.13.375
 croniter>=2.0.0,<3.0.0
 freezegun
 ruff
