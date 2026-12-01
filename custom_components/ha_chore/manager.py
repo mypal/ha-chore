@@ -44,6 +44,52 @@ def _to_reminders(value: Reminders | dict | None) -> Reminders | None:
         raise ValidationError(str(err)) from err
 
 
+def _require_text(value: object, field_name: str) -> str:
+    if not isinstance(value, str):
+        raise ValidationError(f"{field_name} 必须是字符串")
+    value = value.strip()
+    if not value:
+        raise ValidationError(f"{field_name} 不能为空")
+    return value
+
+
+def _optional_category(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValidationError("category 必须是字符串")
+    return value.strip() or None
+
+
+def _normalize_tags(value: object) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or any(not isinstance(tag, str) for tag in value):
+        raise ValidationError("tags 必须是字符串列表")
+    result: list[str] = []
+    for tag in value:
+        tag = tag.strip()
+        if tag and tag not in result:
+            result.append(tag)
+    return result
+
+
+def _to_recurrence(value: object) -> Recurrence:
+    if isinstance(value, Recurrence):
+        return value
+    if not isinstance(value, dict):
+        raise ValidationError("recurrence 必须是对象或 Recurrence")
+    try:
+        recurrence = Recurrence.from_dict(value)
+    except ModelError as err:
+        raise ValidationError(str(err)) from err
+    try:
+        validate_recurrence(recurrence)
+    except ValueError as err:
+        raise ValidationError(str(err)) from err
+    return recurrence
+
+
 class ChoreManager:
     def __init__(
         self,
@@ -101,45 +147,35 @@ class ChoreManager:
         async with self._lock:
             now = now or datetime.now().astimezone()
             today = now.date()
-            name = name.strip()
-            icon = icon.strip()
-            if not name:
-                raise ValidationError("任务名称不能为空")
-            if not icon:
-                raise ValidationError("任务图标不能为空")
+            clean_name = _require_text(name, "任务名称")
+            clean_icon = _require_text(icon, "任务图标")
+            rec = _to_recurrence(recurrence)
 
-            try:
-                rec = (
-                    Recurrence.from_dict(recurrence)
-                    if isinstance(recurrence, dict)
-                    else recurrence
-                )
-            except ModelError as err:
-                raise ValidationError(str(err)) from err
-            try:
-                validate_recurrence(rec)
-            except ValueError as err:
-                raise ValidationError(str(err)) from err
-
-            baseline = _to_date(last_completed_at, "last_completed_at") if last_completed_at else None
+            baseline = (
+                _to_date(last_completed_at, "last_completed_at")
+                if last_completed_at is not None
+                else None
+            )
             if baseline is not None and baseline > today:
                 raise ValidationError("上次完成日期不能晚于今天")
 
-            explicit_due = _to_date(due_date, "due_date") if due_date else None
+            explicit_due = _to_date(due_date, "due_date") if due_date is not None else None
+            # after_completion 即使显式指定到期日，也需要记录完成基线，默认今天。
+            if rec.type == "after_completion" and baseline is None:
+                baseline = today
             if explicit_due is not None:
                 due = explicit_due
             elif rec.type == "after_completion":
-                baseline = baseline or today
                 due = next_after_completion(baseline, rec.interval_days)
             else:
                 due = first_fixed_occurrence(rec, today)
 
             task = Task(
                 id=uuid4().hex,
-                name=name,
-                icon=icon,
-                category=category.strip() if category else None,
-                tags=list(dict.fromkeys(tags or [])),
+                name=clean_name,
+                icon=clean_icon,
+                category=_optional_category(category),
+                tags=_normalize_tags(tags),
                 recurrence=rec,
                 due_date=due,
                 last_completed_at=baseline,
@@ -170,50 +206,41 @@ class ChoreManager:
             now = now or datetime.now().astimezone()
             today = now.date()
 
-            if name is not None:
-                name = name.strip()
-                if not name:
-                    raise ValidationError("任务名称不能为空")
-                task.name = name
-            if icon is not None:
-                icon = icon.strip()
-                if not icon:
-                    raise ValidationError("任务图标不能为空")
-                task.icon = icon
-            if category is not _UNSET:
-                task.category = category.strip() if isinstance(category, str) and category.strip() else None
-            if tags is not None:
-                task.tags = list(dict.fromkeys(tag.strip() for tag in tags if tag.strip()))
-            if reminders is not _UNSET:
-                task.reminders = _to_reminders(reminders)
+            # 先在局部变量中解析并校验全部入参，任一步失败都不改动 task。
+            new_name = _require_text(name, "任务名称") if name is not None else task.name
+            new_icon = _require_text(icon, "任务图标") if icon is not None else task.icon
+            new_category = (
+                _optional_category(category) if category is not _UNSET else task.category
+            )
+            new_tags = _normalize_tags(tags) if tags is not None else task.tags
+            new_reminders = (
+                _to_reminders(reminders) if reminders is not _UNSET else task.reminders
+            )
 
-            rec_changed = False
-            if recurrence is not None:
-                try:
-                    rec = (
-                        Recurrence.from_dict(recurrence)
-                        if isinstance(recurrence, dict)
-                        else recurrence
-                    )
-                    validate_recurrence(rec)
-                except (ModelError, ValueError) as err:
-                    raise ValidationError(str(err)) from err
-                task.recurrence = rec
-                rec_changed = True
+            rec_changed = recurrence is not None
+            new_recurrence = _to_recurrence(recurrence) if rec_changed else task.recurrence
 
             new_due: date | None = None
             if due_date is not None:
                 new_due = _to_date(due_date, "due_date")
             elif rec_changed:
-                if task.recurrence.type == "after_completion":
-                    task.last_completed_at = task.last_completed_at or today
-                    new_due = next_after_completion(
-                        task.last_completed_at, task.recurrence.interval_days
-                    )
+                if new_recurrence.type == "after_completion":
+                    baseline = task.last_completed_at or today
+                    new_due = next_after_completion(baseline, new_recurrence.interval_days)
                 else:
-                    new_due = first_fixed_occurrence(task.recurrence, today)
+                    new_due = first_fixed_occurrence(new_recurrence, today)
 
+            # 校验全部通过后一次性写入，保证更新操作的原子性。
+            task.name = new_name
+            task.icon = new_icon
+            task.category = new_category
+            task.tags = new_tags
+            task.reminders = new_reminders
+            task.recurrence = new_recurrence
+            if rec_changed and new_recurrence.type == "after_completion":
+                task.last_completed_at = task.last_completed_at or today
             if new_due is not None and new_due != task.due_date:
+                # 仅在到期日实际变化时重置通知去重状态；到期日不变则保留已通知记录。
                 task.due_date = new_due
                 task.notified = Notified(cycle=new_due)
 

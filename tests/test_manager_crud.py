@@ -138,3 +138,169 @@ async def test_delete_and_listener():
     assert calls == ["changed", "changed"]
     with pytest.raises(TaskNotFoundError):
         manager.get(task.id)
+
+
+async def test_create_rejects_blank_name_and_icon():
+    manager = make_manager()
+    with pytest.raises(ValidationError):
+        await manager.async_create(
+            name="   ",
+            icon="mdi:broom",
+            recurrence={"type": "after_completion", "interval_days": 7},
+            now=NOW,
+        )
+    with pytest.raises(ValidationError):
+        await manager.async_create(
+            name="拖地",
+            icon="",
+            recurrence={"type": "after_completion", "interval_days": 7},
+            now=NOW,
+        )
+
+
+async def test_create_rejects_non_string_name_and_icon():
+    manager = make_manager()
+    with pytest.raises(ValidationError):
+        await manager.async_create(
+            name=123,  # type: ignore[arg-type]
+            icon="mdi:broom",
+            recurrence={"type": "after_completion", "interval_days": 7},
+            now=NOW,
+        )
+    with pytest.raises(ValidationError):
+        await manager.async_create(
+            name="拖地",
+            icon=None,  # type: ignore[arg-type]
+            recurrence={"type": "after_completion", "interval_days": 7},
+            now=NOW,
+        )
+
+
+async def test_create_rejects_invalid_recurrence():
+    manager = make_manager()
+    with pytest.raises(ValidationError):
+        await manager.async_create(
+            name="拖地",
+            icon="mdi:broom",
+            recurrence="not-a-recurrence",  # type: ignore[arg-type]
+            now=NOW,
+        )
+    with pytest.raises(ValidationError):
+        await manager.async_create(
+            name="拖地",
+            icon="mdi:broom",
+            recurrence={"type": "unknown"},
+            now=NOW,
+        )
+
+
+async def test_create_normalizes_tags():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        tags=[" 周末 ", "", "周末", " 家务 "],
+        now=NOW,
+    )
+    assert task.tags == ["周末", "家务"]
+
+
+async def test_create_after_completion_with_explicit_due_keeps_today_baseline():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        due_date="2027-01-01",
+        now=NOW,
+    )
+    assert task.due_date == date(2027, 1, 1)
+    assert task.last_completed_at == date(2026, 12, 1)
+    assert task.notified.cycle == date(2027, 1, 1)
+
+
+async def test_delete_missing_task_raises():
+    manager = make_manager()
+    with pytest.raises(TaskNotFoundError):
+        await manager.async_delete("missing")
+
+
+async def test_remove_listener_stops_notifications():
+    manager = make_manager()
+    calls = []
+    remove = manager.add_listener(lambda: calls.append("changed"))
+    await manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        now=NOW,
+    )
+    assert calls == ["changed"]
+    remove()
+    await manager.async_create(
+        name="洗碗",
+        icon="mdi:dishwasher",
+        recurrence={"type": "after_completion", "interval_days": 3},
+        now=NOW,
+    )
+    assert calls == ["changed"]
+
+
+async def test_resolve_reminders_falls_back_to_defaults():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        now=NOW,
+    )
+    assert task.reminders is None
+    assert manager.resolve_reminders(task) == manager.defaults
+
+    custom = await manager.async_create(
+        name="洗碗",
+        icon="mdi:dishwasher",
+        recurrence={"type": "after_completion", "interval_days": 3},
+        reminders=Reminders(before_days=(2,), overdue_days=()),
+        now=NOW,
+    )
+    assert manager.resolve_reminders(custom) == Reminders(before_days=(2,), overdue_days=())
+
+
+async def test_update_switch_to_fixed_recomputes_due():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        last_completed_at="2026-11-20",
+        now=NOW,
+    )
+    assert task.due_date == date(2026, 11, 27)
+    updated = await manager.async_update(
+        task.id,
+        recurrence={"type": "fixed", "preset": "monthly", "day_of_month": 15},
+        now=NOW,
+    )
+    assert updated.due_date == date(2026, 12, 15)
+
+
+async def test_update_invalid_input_does_not_mutate_task():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        now=NOW,
+    )
+    with pytest.raises(ValidationError):
+        await manager.async_update(
+            task.id,
+            name="新名字",
+            recurrence={"type": "bogus"},
+            now=NOW,
+        )
+    assert task.name == "拖地"
+    assert task.recurrence.type == "after_completion"
+    assert task.updated_at == NOW
