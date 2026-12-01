@@ -271,7 +271,7 @@ ha-chore/
 
 ### 5.4 服务
 
-域 `ha_chore`，全部 `supports_response=True`，返回 `{"task": {...}}`：
+域 `ha_chore`，全部 `supports_response=True`。创建/更新/完成/撤销返回 `{"task": {...}}`，删除返回 `{"deleted": task_id}`：
 
 | 服务 | 参数 |
 |---|---|
@@ -310,6 +310,9 @@ data:
 | `ha_chore/subscribe` | 订阅快照；连接时推一次，之后任何变更推送新快照 |
 | `ha_chore/create` / `update` / `delete` | CRUD，返回任务快照 |
 | `ha_chore/complete` / `undo_complete` | 完成与撤销 |
+| `ha_chore/suggest_icon` | 根据任务名称返回推荐图标 |
+| `ha_chore/preview_complete` | 计算指定完成日期对应的下次到期日 |
+| `ha_chore/preview_schedule` | 表单预览：根据草稿周期（可选上次完成日期）计算下次到期日 |
 | `ha_chore/get` | 任务详情：统计 + 分页历史 |
 
 - 快照只包含列表所需字段（含 `days_until_due`、`status`、`recurrence_summary`），不包含完整历史。
