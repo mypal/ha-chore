@@ -6,10 +6,18 @@ from collections.abc import Callable
 from datetime import date, datetime
 from uuid import uuid4
 
-from .models import ModelError, Notified, Recurrence, Reminders, Task
+from .models import (
+    CompletionRecord,
+    ModelError,
+    Notified,
+    Recurrence,
+    Reminders,
+    Task,
+)
 from .schedule import (
     first_fixed_occurrence,
     next_after_completion,
+    next_fixed_occurrence,
     validate_recurrence,
 )
 
@@ -254,3 +262,113 @@ class ChoreManager:
             del self.tasks[task_id]
             self._notify()
             return task
+
+    def _prune_history(self, task: Task) -> None:
+        if self._history_limit and len(task.history) > self._history_limit:
+            task.history = task.history[-self._history_limit :]
+
+    async def async_complete(
+        self,
+        task_id: str,
+        completed_at: date | str | None = None,
+        now: datetime | None = None,
+    ) -> Task:
+        async with self._lock:
+            task = self.get(task_id)
+            now = now or datetime.now().astimezone()
+            today = now.date()
+            done = _to_date(completed_at, "completed_at") if completed_at else today
+
+            if done > today:
+                raise ValidationError("完成日期不能晚于今天")
+            if (
+                task.recurrence.type == "after_completion"
+                and task.last_completed_at is not None
+                and done < task.last_completed_at
+            ):
+                raise ValidationError("补录日期不能早于上一次完成日期")
+
+            record = CompletionRecord(
+                id=uuid4().hex,
+                completed_at=done,
+                logged_at=now,
+                due_date_at_completion=task.due_date,
+                deviation_days=(done - task.due_date).days,
+                retroactive=done < today,
+                prev_due_date=task.due_date,
+                prev_last_completed_at=task.last_completed_at,
+            )
+            task.history.append(record)
+            task.last_completed_at = done
+
+            if task.recurrence.type == "after_completion":
+                task.due_date = next_after_completion(done, task.recurrence.interval_days)
+            else:
+                task.due_date = next_fixed_occurrence(
+                    task.recurrence, max(task.due_date, done)
+                )
+
+            task.notified = Notified(cycle=task.due_date)
+            task.updated_at = now
+            self._prune_history(task)
+            self._notify()
+            return task
+
+    async def async_undo_complete(
+        self,
+        task_id: str,
+        now: datetime | None = None,
+    ) -> Task:
+        async with self._lock:
+            task = self.get(task_id)
+            if not task.history:
+                raise ValidationError("没有可撤销的完成记录")
+            record = task.history.pop()
+            task.due_date = record.prev_due_date
+            task.last_completed_at = record.prev_last_completed_at
+            task.notified = Notified(cycle=task.due_date)
+            task.updated_at = now or datetime.now().astimezone()
+            self._notify()
+            return task
+
+    def preview_complete(
+        self,
+        task_id: str,
+        completed_at: date | str | None = None,
+        now: datetime | None = None,
+    ) -> date:
+        task = self.get(task_id)
+        today = (now or datetime.now().astimezone()).date()
+        done = _to_date(completed_at, "completed_at") if completed_at else today
+        if done > today:
+            raise ValidationError("完成日期不能晚于今天")
+        if task.recurrence.type == "after_completion":
+            return next_after_completion(done, task.recurrence.interval_days)
+        return next_fixed_occurrence(task.recurrence, max(task.due_date, done))
+
+    def preview_schedule(
+        self,
+        recurrence: Recurrence | dict,
+        last_completed_at: date | str | None = None,
+        now: datetime | None = None,
+    ) -> date:
+        rec = (
+            recurrence
+            if isinstance(recurrence, Recurrence)
+            else Recurrence.from_dict(recurrence)
+        )
+        try:
+            validate_recurrence(rec)
+        except ValueError as err:
+            raise ValidationError(str(err)) from err
+        today = (now or datetime.now().astimezone()).date()
+        if rec.type == "after_completion":
+            base = (
+                _to_date(last_completed_at, "last_completed_at")
+                if last_completed_at
+                else today
+            )
+            if base > today:
+                raise ValidationError("上次完成日期不能晚于今天")
+            return next_after_completion(base, rec.interval_days)
+        return first_fixed_occurrence(rec, today)
