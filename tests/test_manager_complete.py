@@ -1,11 +1,11 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
 from custom_components.ha_chore.manager import ChoreManager, ValidationError
 from custom_components.ha_chore.models import Reminders
 
-NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 def make_manager(history_limit: int = 0) -> ChoreManager:
@@ -34,7 +34,7 @@ async def test_complete_early_recomputes_from_completion():
     manager = make_manager()
     task = await make_after_completion(manager)
     updated = await manager.async_complete(
-        task.id, now=datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
+        task.id, now=datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
     )
     record = updated.history[-1]
     assert updated.due_date == date(2026, 12, 12)
@@ -47,7 +47,7 @@ async def test_complete_late_recomputes_from_completion():
     manager = make_manager()
     task = await make_after_completion(manager)
     updated = await manager.async_complete(
-        task.id, now=datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
+        task.id, now=datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
     )
     assert updated.due_date == date(2026, 12, 17)
     assert updated.history[-1].deviation_days == 2
@@ -55,10 +55,10 @@ async def test_complete_late_recomputes_from_completion():
 
 async def test_fixed_completed_early_keeps_schedule():
     manager = make_manager()
-    task = await make_monthly(manager, datetime(2026, 11, 28, 9, 0, tzinfo=timezone.utc))
+    task = await make_monthly(manager, datetime(2026, 11, 28, 9, 0, tzinfo=UTC))
     assert task.due_date == date(2026, 12, 1)
     updated = await manager.async_complete(
-        task.id, now=datetime(2026, 11, 28, 9, 0, tzinfo=timezone.utc)
+        task.id, now=datetime(2026, 11, 28, 9, 0, tzinfo=UTC)
     )
     assert updated.due_date == date(2027, 1, 1)
     assert updated.history[-1].deviation_days == -3
@@ -66,10 +66,10 @@ async def test_fixed_completed_early_keeps_schedule():
 
 async def test_fixed_overdue_multiple_periods_skips_to_next_future():
     manager = make_manager()
-    task = await make_monthly(manager, datetime(2026, 10, 1, 9, 0, tzinfo=timezone.utc))
+    task = await make_monthly(manager, datetime(2026, 10, 1, 9, 0, tzinfo=UTC))
     assert task.due_date == date(2026, 10, 1)
     updated = await manager.async_complete(
-        task.id, now=datetime(2026, 12, 3, 9, 0, tzinfo=timezone.utc)
+        task.id, now=datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
     )
     assert updated.due_date == date(2027, 1, 1)
     assert updated.history[-1].deviation_days == 63
@@ -81,7 +81,7 @@ async def test_retroactive_completion_and_future_rejection():
     updated = await manager.async_complete(
         task.id,
         completed_at="2026-12-02",
-        now=datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 10, 9, 0, tzinfo=UTC),
     )
     assert updated.history[-1].retroactive is True
     assert updated.due_date == date(2026, 12, 9)
@@ -90,7 +90,7 @@ async def test_retroactive_completion_and_future_rejection():
         await manager.async_complete(
             task.id,
             completed_at="2026-12-11",
-            now=datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 10, 9, 0, tzinfo=UTC),
         )
 
 
@@ -107,7 +107,7 @@ async def test_retroactive_rejects_before_last_completion():
         await manager.async_complete(
             task.id,
             completed_at="2026-11-19",
-            now=datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 5, 9, 0, tzinfo=UTC),
         )
 
 
@@ -116,9 +116,9 @@ async def test_undo_restores_previous_state():
     task = await make_after_completion(manager)
     original_due = task.due_date
     original_last = task.last_completed_at
-    await manager.async_complete(task.id, now=datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc))
+    await manager.async_complete(task.id, now=datetime(2026, 12, 5, 9, 0, tzinfo=UTC))
     restored = await manager.async_undo_complete(
-        task.id, now=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc)
+        task.id, now=datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
     )
     assert restored.due_date == original_due
     assert restored.last_completed_at == original_last
@@ -135,9 +135,9 @@ async def test_undo_without_history_raises():
 async def test_history_limit_prunes_oldest():
     manager = make_manager(history_limit=2)
     task = await make_after_completion(manager)
-    await manager.async_complete(task.id, now=datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc))
-    await manager.async_complete(task.id, now=datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc))
-    await manager.async_complete(task.id, now=datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc))
+    await manager.async_complete(task.id, now=datetime(2026, 12, 1, 10, 0, tzinfo=UTC))
+    await manager.async_complete(task.id, now=datetime(2026, 12, 2, 10, 0, tzinfo=UTC))
+    await manager.async_complete(task.id, now=datetime(2026, 12, 3, 10, 0, tzinfo=UTC))
     assert len(task.history) == 2
     assert [record.completed_at for record in task.history] == [
         date(2026, 12, 2),
@@ -151,7 +151,7 @@ async def test_preview_complete_does_not_mutate():
     preview = manager.preview_complete(
         task.id,
         completed_at="2026-12-05",
-        now=datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 5, 9, 0, tzinfo=UTC),
     )
     assert preview == date(2026, 12, 12)
     assert task.due_date == date(2026, 12, 8)
@@ -160,7 +160,7 @@ async def test_preview_complete_does_not_mutate():
 
 def test_preview_schedule_without_task():
     manager = make_manager()
-    now = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
     assert manager.preview_schedule(
         {"type": "after_completion", "interval_days": 7},
         last_completed_at="2026-12-01",
@@ -185,7 +185,7 @@ async def test_preview_complete_rejects_before_last_completion():
         manager.preview_complete(
             task.id,
             completed_at="2026-11-19",
-            now=datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 5, 9, 0, tzinfo=UTC),
         )
 
 
@@ -198,7 +198,7 @@ async def test_complete_and_preview_reject_same_invalid_input():
         last_completed_at="2026-11-20",
         now=NOW,
     )
-    now = datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
     with pytest.raises(ValidationError):
         manager.preview_complete(task.id, completed_at="2026-11-19", now=now)
     with pytest.raises(ValidationError):
@@ -208,7 +208,7 @@ async def test_complete_and_preview_reject_same_invalid_input():
 
 def test_preview_schedule_rejects_invalid_input():
     manager = make_manager()
-    now = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
     with pytest.raises(ValidationError):
         manager.preview_schedule({"type": "unknown"}, now=now)
     with pytest.raises(ValidationError):

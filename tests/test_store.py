@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -7,7 +7,7 @@ from custom_components.ha_chore.const import STORAGE_KEY
 from custom_components.ha_chore.models import Notified, Recurrence, Task
 from custom_components.ha_chore.store import ChoreStore
 
-NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 def _remove_storage_artifacts(hass) -> None:

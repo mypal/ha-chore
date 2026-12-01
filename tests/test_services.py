@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
@@ -11,7 +11,7 @@ from custom_components.ha_chore.services import async_register
 from custom_components.ha_chore.settings import Settings
 from custom_components.ha_chore.store import ChoreStore
 
-NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 async def make_coordinator(hass):

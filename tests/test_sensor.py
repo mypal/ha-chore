@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 
 from freezegun import freeze_time
 from homeassistant.helpers import entity_registry as er
@@ -18,7 +18,7 @@ from custom_components.ha_chore.sensor import (
 from custom_components.ha_chore.settings import Settings
 from custom_components.ha_chore.store import ChoreStore
 
-NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 async def make_coordinator(hass):

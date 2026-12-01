@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pycares
 from freezegun import freeze_time
@@ -11,7 +11,7 @@ from custom_components.ha_chore.settings import Settings
 from custom_components.ha_chore.store import ChoreStore
 from custom_components.ha_chore.websocket_api import async_register
 
-NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 # pycares 5.x 会在首次创建 DNS 通道时启动一个常驻 daemon 线程；
 # pytest-homeassistant-custom-component 的线程清理检查会把它误判为泄漏。
@@ -94,7 +94,7 @@ async def test_preview_complete(hass, hass_ws_client):
         icon="mdi:broom",
         recurrence={"type": "after_completion", "interval_days": 7},
         due_date="2026-12-08",
-        now=datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc),
+        now=datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
     )
     with freeze_time("2026-12-05 09:00:00+00:00"):
         await client.send_json(

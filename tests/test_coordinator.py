@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from freezegun import freeze_time
 
@@ -9,7 +9,7 @@ from custom_components.ha_chore.models import Reminders
 from custom_components.ha_chore.settings import Settings
 from custom_components.ha_chore.store import ChoreStore
 
-NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 def make_settings(**overrides) -> Settings:
@@ -68,7 +68,7 @@ async def test_create_persists_and_complete_fires_event(hass):
     completed = []
     hass.bus.async_listen(EVENT_COMPLETED, lambda event: completed.append(event))
     updated = await coordinator.async_complete(
-        task.id, now=datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
+        task.id, now=datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
     )
     assert updated.due_date == date(2026, 12, 12)
     assert len(completed) == 1

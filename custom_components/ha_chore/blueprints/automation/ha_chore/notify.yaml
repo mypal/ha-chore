@@ -1,0 +1,68 @@
+blueprint:
+  name: 周期任务提醒
+  description: 在任务到期、提前提醒或逾期时发送通知。
+  domain: automation
+  input:
+    notify_service:
+      name: 通知服务
+      description: 例如 notify.notify 或 notify.mobile_app_xxx
+      selector:
+        text:
+    notify_title:
+      name: 通知标题
+      default: 周期任务提醒
+      selector:
+        text:
+    enable_reminder:
+      name: 启用提前提醒
+      default: true
+      selector:
+        boolean:
+    enable_overdue:
+      name: 启用逾期提醒
+      default: true
+      selector:
+        boolean:
+
+trigger:
+  - platform: event
+    event_type: ha_chore_task_due
+    id: due
+  - platform: event
+    event_type: ha_chore_task_reminder
+    id: reminder
+  - platform: event
+    event_type: ha_chore_task_overdue
+    id: overdue
+
+variables:
+  # 将蓝图输入绑定为变量，供条件与动作模板使用。
+  notify_service: !input notify_service
+  notify_title: !input notify_title
+  enable_reminder: !input enable_reminder
+  enable_overdue: !input enable_overdue
+  task_name: "{{ trigger.event.data.name }}"
+  due_date: "{{ trigger.event.data.due_date }}"
+  message: >-
+    {% if trigger.id == 'due' %}
+    「{{ task_name }}」今天到期（{{ due_date }}）
+    {% elif trigger.id == 'reminder' %}
+    「{{ task_name }}」还有 {{ trigger.event.data.days_before }} 天到期（{{ due_date }}）
+    {% else %}
+    「{{ task_name }}」已逾期 {{ trigger.event.data.days_overdue }} 天（原定 {{ due_date }}）
+    {% endif %}
+
+condition:
+  - condition: template
+    value_template: >-
+      {{ (trigger.id != 'reminder' or enable_reminder)
+         and (trigger.id != 'overdue' or enable_overdue) }}
+
+action:
+  - service: "{{ notify_service }}"
+    data:
+      title: "{{ notify_title }}"
+      message: "{{ message }}"
+
+mode: queued
+max: 20

@@ -1,9 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from custom_components.ha_chore.models import CompletionRecord, Notified, Recurrence, Task
 from custom_components.ha_chore.views import snapshot, task_detail, task_summary
 
-NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 def make_task() -> Task:
