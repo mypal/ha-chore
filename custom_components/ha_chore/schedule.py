@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+
+from croniter import croniter
 
 from .models import Recurrence
 
@@ -25,7 +27,7 @@ def next_fixed_occurrence(recurrence: Recurrence, reference: date) -> date:
 
 def _fixed_occurrence(recurrence: Recurrence, reference: date, *, inclusive: bool) -> date:
     if recurrence.cron:
-        raise ValueError("cron 需要 Task 4 的实现")
+        return _cron_occurrence(recurrence.cron, reference, inclusive)
     if recurrence.preset == "every_n_days":
         return _every_n_days(recurrence.start_date, recurrence.interval_days, reference, inclusive)
     if recurrence.preset == "weekly":
@@ -80,3 +82,30 @@ def _yearly(month: int, day: int, reference: date, inclusive: bool) -> date:
             return candidate
         year += 1
     raise ValueError("yearly 排期计算失败")
+
+
+def validate_cron(expression: str) -> None:
+    try:
+        croniter(expression, datetime.now())
+    except (KeyError, ValueError) as err:
+        raise ValueError(f"非法 cron 表达式: {expression}") from err
+
+
+def validate_recurrence(recurrence: Recurrence) -> None:
+    if recurrence.cron:
+        validate_cron(recurrence.cron)
+
+
+def _cron_occurrence(expression: str, reference: date, inclusive: bool) -> date:
+    base = datetime.combine(reference, time.min)
+    if inclusive:
+        base = base.replace(hour=23, minute=59, second=59) - timedelta(days=1)
+    iterator = croniter(expression, base)
+    for _ in range(500):
+        try:
+            candidate = iterator.get_next(datetime).date()
+        except (KeyError, OverflowError, ValueError) as err:
+            raise ValueError(f"cron 没有可用排期: {expression}") from err
+        if candidate > reference or (inclusive and candidate == reference):
+            return candidate
+    raise ValueError(f"cron 排期计算超过上限: {expression}")
