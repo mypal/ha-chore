@@ -225,8 +225,14 @@ class ChoreManager:
                 _to_reminders(reminders) if reminders is not _UNSET else task.reminders
             )
 
-            rec_changed = recurrence is not None
-            new_recurrence = _to_recurrence(recurrence) if rec_changed else task.recurrence
+            # 先解析并校验新周期，再与当前周期比较；仅真正变化时才重算 due
+            # 并重置通知状态，避免相同 recurrence 更新导致固定任务跳期。
+            new_recurrence = (
+                _to_recurrence(recurrence) if recurrence is not None else task.recurrence
+            )
+            rec_changed = (
+                recurrence is not None and new_recurrence != task.recurrence
+            )
 
             new_due: date | None = None
             if due_date is not None:

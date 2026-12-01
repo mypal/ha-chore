@@ -4,9 +4,10 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_UPDATED
 from .icon_suggestions import suggest_icon
 from .manager import TaskNotFoundError, ValidationError
 from .models import ModelError
@@ -39,15 +40,22 @@ def async_register(hass: HomeAssistant) -> None:
 
         @callback
         def push() -> None:
+            # reload 后 hass.data 会指向新协调器，每次推送时重新获取，
+            # 避免闭包持有已被卸载的旧协调器导致订阅静默失效。
+            current = _coordinator(hass)
+            if current is None:
+                return
             connection.send_message(
                 websocket_api.event_message(
                     msg["id"],
-                    snapshot(coordinator.manager, dt_util.now().date()),
+                    snapshot(current.manager, dt_util.now().date()),
                 )
             )
 
         push()
-        connection.subscriptions[msg["id"]] = coordinator.async_add_listener(push)
+        connection.subscriptions[msg["id"]] = async_dispatcher_connect(
+            hass, SIGNAL_UPDATED, push
+        )
 
     @websocket_api.websocket_command(
         {

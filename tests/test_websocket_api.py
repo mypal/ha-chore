@@ -2,8 +2,9 @@ from datetime import UTC, datetime
 
 import pycares
 from freezegun import freeze_time
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from custom_components.ha_chore.const import DOMAIN
+from custom_components.ha_chore.const import DOMAIN, SIGNAL_UPDATED
 from custom_components.ha_chore.coordinator import ChoreCoordinator
 from custom_components.ha_chore.manager import ChoreManager
 from custom_components.ha_chore.models import Reminders
@@ -34,6 +35,31 @@ async def test_subscribe_sends_snapshot(hass, hass_ws_client):
     message = await client.receive_json()
     assert message["type"] == "event"
     assert message["event"]["tasks"] == []
+
+
+async def test_subscribe_uses_current_coordinator_after_reload(hass, hass_ws_client):
+    _, client = await setup_ws(hass, hass_ws_client)
+    await client.send_json({"id": 10, "type": "ha_chore/subscribe"})
+    first = await client.receive_json()
+    assert first["event"]["tasks"] == []
+
+    # 模拟 reload：用新协调器替换 hass.data，旧协调器不再持有有效订阅。
+    manager = ChoreManager({}, Reminders(before_days=(7, 1), overdue_days=(1,)))
+    task = await manager.async_create(
+        name="拖地",
+        icon="mdi:broom",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        now=NOW,
+    )
+    settings = Settings(9, 0, (1, 7), (1,), 0, True)
+    replacement = ChoreCoordinator(hass, ChoreStore(hass), manager, settings)
+    hass.data[DOMAIN] = replacement
+
+    async_dispatcher_send(hass, SIGNAL_UPDATED)
+    message = await client.receive_json(timeout=1)
+    assert message["type"] == "event"
+    assert [item["task_id"] for item in message["event"]["tasks"]] == [task.id]
+
 
 
 async def test_create_get_complete_delete(hass, hass_ws_client):

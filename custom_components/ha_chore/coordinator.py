@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -17,6 +18,7 @@ from .const import (
     EVENT_DUE,
     EVENT_OVERDUE,
     EVENT_REMINDER,
+    SIGNAL_UPDATED,
 )
 from .manager import ChoreManager
 from .models import Task
@@ -74,6 +76,8 @@ class ChoreCoordinator(DataUpdateCoordinator[dict[str, Task]]):
 
     async def _handle_midnight(self, now: datetime) -> None:
         await self.async_refresh()
+        # 午夜刷新后任务状态（如天数）可能变化，广播给 WS 订阅客户端。
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
     async def _handle_check(self, now: datetime) -> None:
         await self.async_evaluate()
@@ -96,6 +100,8 @@ class ChoreCoordinator(DataUpdateCoordinator[dict[str, Task]]):
                 self._fire_event(task, event)
         if changed:
             await self.store.async_save(self.manager.tasks)
+        # 评估/刷新完成后广播最新快照，覆盖写操作经 _persist_and_refresh 的路径。
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
     def _fire_event(self, task: Task, event: PendingEvent) -> None:
         payload = {
@@ -140,6 +146,8 @@ class ChoreCoordinator(DataUpdateCoordinator[dict[str, Task]]):
         task = await self.manager.async_delete(task_id)
         await self.store.async_save(self.manager.tasks)
         await self.async_refresh()
+        # 删除不经 async_evaluate，需在此显式广播最新快照。
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED)
         return task
 
     async def async_complete(

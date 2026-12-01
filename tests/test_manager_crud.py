@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from custom_components.ha_chore.manager import ChoreManager, TaskNotFoundError, ValidationError
-from custom_components.ha_chore.models import Recurrence, Reminders
+from custom_components.ha_chore.models import Notified, Recurrence, Reminders
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
@@ -284,6 +284,40 @@ async def test_update_switch_to_fixed_recomputes_due():
         now=NOW,
     )
     assert updated.due_date == date(2026, 12, 15)
+
+
+async def test_update_same_recurrence_keeps_due_and_notified():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="还信用卡",
+        icon="mdi:credit-card",
+        recurrence={"type": "fixed", "preset": "monthly", "day_of_month": 1},
+        due_date="2026-11-01",
+        now=NOW,
+    )
+    # 模拟逾期任务：due 在过去且已有通知去重键。
+    task.notified = Notified(cycle=task.due_date, keys=frozenset({"overdue:1"}))
+    due_before = task.due_date
+    notified_before = task.notified
+
+    updated = await manager.async_update(
+        task.id,
+        recurrence={"type": "fixed", "preset": "monthly", "day_of_month": 1},
+        now=NOW,
+    )
+    # 周期未真正变化时不得重算 due，也不得清空已通知记录。
+    assert updated.due_date == due_before
+    assert updated.notified == notified_before
+
+    changed = await manager.async_update(
+        task.id,
+        recurrence={"type": "fixed", "preset": "monthly", "day_of_month": 15},
+        now=NOW,
+    )
+    # 周期真正变化时才重算 due 并重置通知状态。
+    assert changed.due_date == date(2026, 12, 15)
+    assert changed.notified.cycle == date(2026, 12, 15)
+    assert changed.notified.keys == frozenset()
 
 
 async def test_update_invalid_input_does_not_mutate_task():

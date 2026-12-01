@@ -160,6 +160,11 @@ class ChoreOverdueCountSensor(_ChoreBaseSensor):
     _attr_unique_id = "chore_overdue_count"
 
     @property
+    def suggested_object_id(self) -> str | None:
+        # 覆盖中文名称生成的拼音 object_id，按规格固定为 chore_overdue_count。
+        return "chore_overdue_count"
+
+    @property
     def native_value(self) -> int:
         today = dt_util.now().date()
         return sum(
@@ -186,6 +191,11 @@ class ChoreNextDueSensor(_ChoreBaseSensor):
     _attr_name = "最近到期"
     _attr_unique_id = "chore_next_due"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        # 覆盖中文名称生成的拼音 object_id，按规格固定为 chore_next_due。
+        return "chore_next_due"
 
     @property
     def native_value(self):

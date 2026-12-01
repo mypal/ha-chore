@@ -26,6 +26,9 @@ async def test_setup_and_unload(hass):
     entity_id = registry.async_get_entity_id("sensor", DOMAIN, "chore_overdue_count")
     assert entity_id is not None
     assert hass.states.get(entity_id) is not None
+    # 汇总传感器需按规格生成固定 object_id。
+    assert hass.states.get("sensor.chore_overdue_count") is not None
+    assert hass.states.get("sensor.chore_next_due") is not None
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

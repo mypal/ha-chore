@@ -8,6 +8,9 @@ STORAGE_VERSION = 1
 
 FRONTEND_URL = "/ha_chore_frontend/ha-chore-card.js"
 
+# 内部信号：协调器数据变化后广播，供 WS 订阅在 reload 后仍能取到最新协调器。
+SIGNAL_UPDATED = "ha_chore_updated"
+
 CONF_CHECK_TIME = "check_time"
 CONF_DEFAULT_BEFORE_DAYS = "default_before_days"
 CONF_DEFAULT_OVERDUE_DAYS = "default_overdue_days"
