@@ -1,8 +1,10 @@
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.setup import async_setup_component
 
+from custom_components.ha_chore import frontend
 from custom_components.ha_chore.const import FRONTEND_URL, VERSION
 from custom_components.ha_chore.frontend import async_register
 
@@ -11,11 +13,20 @@ ROOT = Path(__file__).parents[1]
 
 async def test_frontend_registers_once(hass):
     await async_setup_component(hass, "http", {})
-    with patch("custom_components.ha_chore.frontend.add_extra_js_url") as add_js:
+    asset = Path(frontend.__file__).parent / "www" / "ha-chore-card.js"
+    register_static = AsyncMock()
+    with (
+        patch("custom_components.ha_chore.frontend.add_extra_js_url") as add_js,
+        patch.object(hass.http, "async_register_static_paths", register_static),
+    ):
         async_register(hass)
         async_register(hass)
+        await hass.async_block_till_done()
     assert hass.data["ha_chore_frontend_registered"] is True
     add_js.assert_called_once_with(hass, f"{FRONTEND_URL}?v={VERSION}")
+    register_static.assert_called_once_with(
+        [StaticPathConfig(FRONTEND_URL, str(asset), False)]
+    )
 
 
 def test_frontend_asset_path_constant():

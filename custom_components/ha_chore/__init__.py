@@ -35,6 +35,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     coordinator = ChoreCoordinator(hass, store, manager, settings, config_entry=entry)
     hass.data[DOMAIN] = coordinator
+    # 立即注册清理回调：若后续转发平台或协调器启动抛异常，setup 失败清理也能
+    # 移除半初始化的协调器。pop 是幂等的，与 async_unload_entry 中的 pop 可共存。
+    entry.async_on_unload(lambda: hass.data.pop(DOMAIN, None))
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
     await coordinator.async_setup()
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
