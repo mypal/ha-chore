@@ -170,3 +170,46 @@ def test_preview_schedule_without_task():
         {"type": "fixed", "preset": "monthly", "day_of_month": 5},
         now=now,
     ) == date(2026, 12, 5)
+
+
+async def test_preview_complete_rejects_before_last_completion():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="换滤芯",
+        icon="mdi:water-filter",
+        recurrence={"type": "after_completion", "interval_days": 90},
+        last_completed_at="2026-11-20",
+        now=NOW,
+    )
+    with pytest.raises(ValidationError):
+        manager.preview_complete(
+            task.id,
+            completed_at="2026-11-19",
+            now=datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc),
+        )
+
+
+async def test_complete_and_preview_reject_same_invalid_input():
+    manager = make_manager()
+    task = await manager.async_create(
+        name="换滤芯",
+        icon="mdi:water-filter",
+        recurrence={"type": "after_completion", "interval_days": 90},
+        last_completed_at="2026-11-20",
+        now=NOW,
+    )
+    now = datetime(2026, 12, 5, 9, 0, tzinfo=timezone.utc)
+    with pytest.raises(ValidationError):
+        manager.preview_complete(task.id, completed_at="2026-11-19", now=now)
+    with pytest.raises(ValidationError):
+        await manager.async_complete(task.id, completed_at="2026-11-19", now=now)
+    assert task.history == []
+
+
+def test_preview_schedule_rejects_invalid_input():
+    manager = make_manager()
+    now = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+    with pytest.raises(ValidationError):
+        manager.preview_schedule({"type": "unknown"}, now=now)
+    with pytest.raises(ValidationError):
+        manager.preview_schedule("not-a-recurrence", now=now)  # type: ignore[arg-type]

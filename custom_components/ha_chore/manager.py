@@ -267,6 +267,20 @@ class ChoreManager:
         if self._history_limit and len(task.history) > self._history_limit:
             task.history = task.history[-self._history_limit :]
 
+    @staticmethod
+    def _validate_completion_date(task: Task, done: date, today: date) -> None:
+        """校验完成/补录日期，完成与预览共用以保证行为一致。"""
+        if done > today:
+            raise ValidationError("完成日期不能晚于今天")
+        # 仅第一类（after_completion）限制补录不得早于上次完成日；
+        # 第二类（fixed）允许补录过去日期（spec 4.2）。
+        if (
+            task.recurrence.type == "after_completion"
+            and task.last_completed_at is not None
+            and done < task.last_completed_at
+        ):
+            raise ValidationError("补录日期不能早于上一次完成日期")
+
     async def async_complete(
         self,
         task_id: str,
@@ -279,14 +293,7 @@ class ChoreManager:
             today = now.date()
             done = _to_date(completed_at, "completed_at") if completed_at else today
 
-            if done > today:
-                raise ValidationError("完成日期不能晚于今天")
-            if (
-                task.recurrence.type == "after_completion"
-                and task.last_completed_at is not None
-                and done < task.last_completed_at
-            ):
-                raise ValidationError("补录日期不能早于上一次完成日期")
+            self._validate_completion_date(task, done, today)
 
             record = CompletionRecord(
                 id=uuid4().hex,
@@ -326,6 +333,7 @@ class ChoreManager:
             record = task.history.pop()
             task.due_date = record.prev_due_date
             task.last_completed_at = record.prev_last_completed_at
+            # spec 仅要求恢复 prev due/last；notified.keys 保持现状不还原。
             task.notified = Notified(cycle=task.due_date)
             task.updated_at = now or datetime.now().astimezone()
             self._notify()
@@ -340,8 +348,7 @@ class ChoreManager:
         task = self.get(task_id)
         today = (now or datetime.now().astimezone()).date()
         done = _to_date(completed_at, "completed_at") if completed_at else today
-        if done > today:
-            raise ValidationError("完成日期不能晚于今天")
+        self._validate_completion_date(task, done, today)
         if task.recurrence.type == "after_completion":
             return next_after_completion(done, task.recurrence.interval_days)
         return next_fixed_occurrence(task.recurrence, max(task.due_date, done))
@@ -352,11 +359,13 @@ class ChoreManager:
         last_completed_at: date | str | None = None,
         now: datetime | None = None,
     ) -> date:
-        rec = (
-            recurrence
-            if isinstance(recurrence, Recurrence)
-            else Recurrence.from_dict(recurrence)
-        )
+        if isinstance(recurrence, Recurrence):
+            rec = recurrence
+        else:
+            try:
+                rec = Recurrence.from_dict(recurrence)
+            except ModelError as err:
+                raise ValidationError(str(err)) from err
         try:
             validate_recurrence(rec)
         except ValueError as err:
