@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "周期任务设置",
+        "description": "设置每日检查时刻与默认提醒。",
+        "data": {
+          "check_time": "每日检查时刻",
+          "default_before_days": "默认提前提醒天数（逗号分隔）",
+          "default_overdue_days": "默认逾期提醒天数（逗号分隔）",
+          "history_limit": "历史保留条数（0 为不限）",
+          "startup_catch_up": "启动时补偿逾期事件"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "周期任务集成已配置。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "周期任务选项",
+        "data": {
+          "check_time": "每日检查时刻",
+          "default_before_days": "默认提前提醒天数（逗号分隔）",
+          "default_overdue_days": "默认逾期提醒天数（逗号分隔）",
+          "history_limit": "历史保留条数（0 为不限）",
+          "startup_catch_up": "启动时补偿逾期事件"
+        }
+      }
+    }
+  }
+}
