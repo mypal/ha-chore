@@ -1,0 +1,12 @@
+{
+  "domain": "ha_chore",
+  "name": "周期任务",
+  "version": "0.1.0",
+  "config_flow": true,
+  "documentation": "https://github.com/mypal/ha-chore",
+  "issue_tracker": "https://github.com/mypal/ha-chore/issues",
+  "codeowners": ["@mypal"],
+  "dependencies": ["http", "websocket_api", "frontend"],
+  "iot_class": "calculated",
+  "requirements": ["croniter>=2.0.0,<3.0.0"]
+}
