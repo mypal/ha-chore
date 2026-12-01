@@ -1,11 +1,31 @@
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+import pytest
+
 from custom_components.ha_chore.const import STORAGE_KEY
 from custom_components.ha_chore.models import Notified, Recurrence, Task
 from custom_components.ha_chore.store import ChoreStore
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+
+
+def _remove_storage_artifacts(hass) -> None:
+    """清理本集成存储键的物理文件和历史隔离文件。"""
+    storage_dir = Path(hass.config.path(".storage"))
+    for stale in storage_dir.glob(f"{STORAGE_KEY}.corrupt-*"):
+        stale.unlink()
+    store_path = storage_dir / STORAGE_KEY
+    if store_path.exists():
+        store_path.unlink()
+
+
+@pytest.fixture(autouse=True)
+async def _isolate_storage(hass):
+    """保证每个用例从干净的存储状态开始，且结束后不残留隔离文件。"""
+    _remove_storage_artifacts(hass)
+    yield
+    _remove_storage_artifacts(hass)
 
 
 def make_task() -> Task:
