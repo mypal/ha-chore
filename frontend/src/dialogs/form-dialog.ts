@@ -213,7 +213,7 @@ export class TaskFormDialog extends LitElement {
       const key = this._draftKey();
       if (key !== this._previewKey) {
         this._previewKey = key;
-        void this._refreshPreview();
+        void this._refreshPreview(key);
       }
     }
   }
@@ -335,10 +335,12 @@ export class TaskFormDialog extends LitElement {
     }
   }
 
-  private async _refreshPreview(): Promise<void> {
+  // 排期预览携带发起时的草稿 key；晚到的旧响应不得覆盖当前草稿的预览。
+  private async _refreshPreview(key: string): Promise<void> {
+    const applies = () => this.open && key === this._previewKey;
     const recurrence = this._draftRecurrence();
     if (!recurrence) {
-      this._nextDue = "";
+      if (applies()) this._nextDue = "";
       return;
     }
     const api = this._apiInstance();
@@ -347,9 +349,9 @@ export class TaskFormDialog extends LitElement {
       this._type === "after_completion" && this._lastCompleted ? this._lastCompleted : undefined;
     try {
       const result = await api.previewSchedule(recurrence, lastCompleted);
-      this._nextDue = result.next_due;
+      if (applies()) this._nextDue = result.next_due;
     } catch {
-      this._nextDue = "";
+      if (applies()) this._nextDue = "";
     }
   }
 
@@ -447,6 +449,8 @@ export class TaskFormDialog extends LitElement {
   }
 
   private async _save(): Promise<void> {
+    // 防重入：按钮 disabled 之外再兜底，避免同帧双击重复提交。
+    if (this._busy) return;
     const language = this.hass?.language;
     this._error = "";
     const name = this._name.trim();
@@ -482,6 +486,9 @@ export class TaskFormDialog extends LitElement {
       const result = this.task
         ? await this._apiInstance()!.update(this.task.task_id, payload)
         : await this._apiInstance()!.create(payload);
+      this._busy = false;
+      // 弹窗可能已被外部关闭；关闭后不再派发成功事件。
+      if (!this.open) return;
       this.dispatchEvent(new CustomEvent("saved", { detail: { task: result.task } }));
       this._close();
     } catch (err) {
@@ -492,6 +499,8 @@ export class TaskFormDialog extends LitElement {
   }
 
   private _close(): void {
+    // 提交进行中忽略关闭请求，避免成功回调在关闭后派发事件。
+    if (this._busy) return;
     this.dispatchEvent(new CustomEvent("closed"));
   }
 
@@ -677,7 +686,10 @@ export class TaskFormDialog extends LitElement {
                           <label>${t(language, "weekdaysLabel")}</label>
                           <div class="chips">
                             ${labels.map((label, index) =>
-                              this._chip(this._weekdays.includes(index), label, () => this._toggleWeekday(index)),
+                              // ISO 星期编号：1=周一 … 7=周日，标签数组下标需 +1。
+                              this._chip(this._weekdays.includes(index + 1), label, () =>
+                                this._toggleWeekday(index + 1),
+                              ),
                             )}
                           </div>
                         </div>
