@@ -1,0 +1,108 @@
+create:
+  name: 创建任务
+  description: 创建一个周期任务。
+  fields:
+    name:
+      name: 任务名称
+      required: true
+      selector:
+        text:
+    icon:
+      name: 图标
+      selector:
+        icon:
+    category:
+      name: 分类
+      selector:
+        text:
+    tags:
+      name: 标签
+      selector:
+        text:
+          multiple: true
+    recurrence:
+      name: 周期配置
+      required: true
+      selector:
+        object:
+    last_completed_at:
+      name: 上次完成日期
+      selector:
+        date:
+    due_date:
+      name: 下次到期日
+      selector:
+        date:
+    reminders:
+      name: 提醒配置
+      selector:
+        object:
+update:
+  name: 更新任务
+  description: 修改任务字段。
+  fields:
+    task_id:
+      name: 任务 ID
+      required: true
+      selector:
+        text:
+    name:
+      name: 任务名称
+      selector:
+        text:
+    icon:
+      name: 图标
+      selector:
+        icon:
+    category:
+      name: 分类
+      selector:
+        text:
+    tags:
+      name: 标签
+      selector:
+        text:
+          multiple: true
+    recurrence:
+      name: 周期配置
+      selector:
+        object:
+    due_date:
+      name: 下次到期日
+      selector:
+        date:
+    reminders:
+      name: 提醒配置
+      selector:
+        object:
+delete:
+  name: 删除任务
+  description: 删除任务及其历史。
+  fields:
+    task_id:
+      name: 任务 ID
+      required: true
+      selector:
+        text:
+complete:
+  name: 完成任务
+  description: 完成一次任务，可选补录日期。
+  fields:
+    task_id:
+      name: 任务 ID
+      required: true
+      selector:
+        text:
+    completed_at:
+      name: 完成日期
+      selector:
+        date:
+undo_complete:
+  name: 撤销完成
+  description: 撤销最近一次完成。
+  fields:
+    task_id:
+      name: 任务 ID
+      required: true
+      selector:
+        text:
