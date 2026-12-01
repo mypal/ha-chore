@@ -1,0 +1,180 @@
+"""协调器：把领域层接入 HA 的定时器、事件与实体刷新。"""
+from __future__ import annotations
+
+import logging
+from datetime import date, datetime
+from typing import Any
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    DOMAIN,
+    EVENT_COMPLETED,
+    EVENT_DUE,
+    EVENT_OVERDUE,
+    EVENT_REMINDER,
+)
+from .manager import ChoreManager
+from .models import Task
+from .notifications import PendingEvent, evaluate_notifications
+from .settings import Settings
+from .store import ChoreStore
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class ChoreCoordinator(DataUpdateCoordinator[dict[str, Task]]):
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        store: ChoreStore,
+        manager: ChoreManager,
+        settings: Settings,
+        config_entry=None,
+    ) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=DOMAIN,
+            update_interval=None,
+            config_entry=config_entry,
+        )
+        self.store = store
+        self.manager = manager
+        self.settings = settings
+        self._unsub_timers: list[Any] = []
+
+    async def async_setup(self) -> None:
+        await self.async_refresh()
+        self._register_timers()
+        await self.async_evaluate(startup=True)
+
+    async def _async_update_data(self) -> dict[str, Task]:
+        return dict(self.manager.tasks)
+
+    def _register_timers(self) -> None:
+        self._unsub_timers.append(
+            async_track_time_change(
+                self.hass, self._handle_midnight, hour=0, minute=0, second=0
+            )
+        )
+        self._unsub_timers.append(
+            async_track_time_change(
+                self.hass,
+                self._handle_check,
+                hour=self.settings.check_hour,
+                minute=self.settings.check_minute,
+                second=0,
+            )
+        )
+
+    async def _handle_midnight(self, now: datetime) -> None:
+        await self.async_refresh()
+
+    async def _handle_check(self, now: datetime) -> None:
+        await self.async_evaluate()
+        await self.async_refresh()
+
+    async def async_evaluate(self, startup: bool = False, today: date | None = None) -> None:
+        current = today or dt_util.now().date()
+        changed = False
+        for task in list(self.manager.tasks.values()):
+            events, notified = evaluate_notifications(
+                task,
+                current,
+                self.manager.defaults,
+                suppress_overdue=startup and not self.settings.startup_catch_up,
+            )
+            if notified != task.notified:
+                task.notified = notified
+                changed = True
+            for event in events:
+                self._fire_event(task, event)
+        if changed:
+            await self.store.async_save(self.manager.tasks)
+
+    def _fire_event(self, task: Task, event: PendingEvent) -> None:
+        payload = {
+            "task_id": task.id,
+            "name": task.name,
+            "category": task.category,
+            "tags": list(task.tags),
+            "due_date": task.due_date.isoformat(),
+            "entity_id": self.entity_id_for(task.id),
+        }
+        if event.kind == "reminder":
+            payload["days_before"] = event.days_before
+            event_name = EVENT_REMINDER
+        elif event.kind == "overdue":
+            payload["days_overdue"] = event.days_overdue
+            event_name = EVENT_OVERDUE
+        else:
+            event_name = EVENT_DUE
+        self.hass.bus.async_fire(event_name, payload)
+
+    @callback
+    def entity_id_for(self, task_id: str) -> str | None:
+        registry = async_get_entity_registry(self.hass)
+        return registry.async_get_entity_id("sensor", DOMAIN, task_id)
+
+    async def _persist_and_refresh(self) -> None:
+        await self.store.async_save(self.manager.tasks)
+        await self.async_refresh()
+        await self.async_evaluate()
+
+    async def async_create(self, **kwargs: Any) -> Task:
+        task = await self.manager.async_create(**kwargs)
+        await self._persist_and_refresh()
+        return task
+
+    async def async_update(self, task_id: str, **kwargs: Any) -> Task:
+        task = await self.manager.async_update(task_id, **kwargs)
+        await self._persist_and_refresh()
+        return task
+
+    async def async_delete(self, task_id: str) -> Task:
+        task = await self.manager.async_delete(task_id)
+        await self.store.async_save(self.manager.tasks)
+        await self.async_refresh()
+        return task
+
+    async def async_complete(
+        self,
+        task_id: str,
+        completed_at: date | str | None = None,
+        now: datetime | None = None,
+    ) -> Task:
+        task = await self.manager.async_complete(task_id, completed_at, now)
+        record = task.history[-1]
+        await self._persist_and_refresh()
+        self.hass.bus.async_fire(
+            EVENT_COMPLETED,
+            {
+                "task_id": task.id,
+                "name": task.name,
+                "category": task.category,
+                "tags": list(task.tags),
+                "due_date": record.due_date_at_completion.isoformat(),
+                "entity_id": self.entity_id_for(task.id),
+                "completed_at": record.completed_at.isoformat(),
+                "deviation_days": record.deviation_days,
+                "retroactive": record.retroactive,
+            },
+        )
+        return task
+
+    async def async_undo_complete(
+        self, task_id: str, now: datetime | None = None
+    ) -> Task:
+        task = await self.manager.async_undo_complete(task_id, now)
+        await self._persist_and_refresh()
+        return task
+
+    async def async_shutdown(self) -> None:
+        for unsubscribe in self._unsub_timers:
+            unsubscribe()
+        self._unsub_timers.clear()
