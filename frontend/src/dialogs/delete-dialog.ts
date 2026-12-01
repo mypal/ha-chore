@@ -82,11 +82,14 @@ export class DeleteDialog extends LitElement {
   }
 
   private async _confirm(): Promise<void> {
-    if (!this.task) return;
+    if (!this.task || this._busy) return;
     this._busy = true;
     this._error = "";
     try {
       await this._apiInstance()!.remove(this.task.task_id);
+      this._busy = false;
+      // 弹窗可能已被外部关闭；关闭后不再派发成功事件。
+      if (!this.open) return;
       this.dispatchEvent(new CustomEvent("deleted", { detail: { task: this.task } }));
       this._close();
     } catch (err) {
@@ -97,6 +100,8 @@ export class DeleteDialog extends LitElement {
   }
 
   private _close(): void {
+    // 提交进行中忽略关闭请求，避免成功回调在关闭后派发事件。
+    if (this._busy) return;
     this.dispatchEvent(new CustomEvent("closed"));
   }
 

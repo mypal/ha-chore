@@ -153,22 +153,27 @@ export class CompleteDialog extends LitElement {
   }
 
   // 预取完成后下次到期日；失败时留空，由模板展示兜底文案。
+  // 记录请求时的日期，晚到的旧响应不得覆盖当前日期的预览。
   private async _preview(): Promise<void> {
     if (!this.task) return;
+    const requested = this._date;
     try {
-      const result = await this._apiInstance()!.previewComplete(this.task.task_id, this._date);
-      this._nextDue = result.next_due;
+      const result = await this._apiInstance()!.previewComplete(this.task.task_id, requested);
+      if (this.open && requested === this._date) this._nextDue = result.next_due;
     } catch {
-      this._nextDue = "";
+      if (this.open && requested === this._date) this._nextDue = "";
     }
   }
 
   private async _confirm(): Promise<void> {
-    if (!this.task) return;
+    if (!this.task || this._busy) return;
     this._busy = true;
     this._error = "";
     try {
       const result = await this._apiInstance()!.complete(this.task.task_id, this._date);
+      this._busy = false;
+      // 弹窗可能已被外部关闭；关闭后不再派发成功事件。
+      if (!this.open) return;
       this.dispatchEvent(new CustomEvent("completed", { detail: { task: result.task } }));
       this._close();
     } catch (err) {
@@ -179,6 +184,8 @@ export class CompleteDialog extends LitElement {
   }
 
   private _close(): void {
+    // 提交进行中忽略关闭请求，避免成功回调在关闭后派发事件。
+    if (this._busy) return;
     this.dispatchEvent(new CustomEvent("closed"));
   }
 
