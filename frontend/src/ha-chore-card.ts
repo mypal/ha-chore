@@ -4,6 +4,8 @@ import { collectFacets, filterTasks, sortTasks, summarize, summaryText } from ".
 import { statusText, t } from "./i18n";
 import type { CardConfig, Filter, HassLike, Snapshot, TaskSummary } from "./types";
 import { ChoreApi } from "./ws";
+// 副作用导入编辑器，确保卡片模块加载时编辑器元素已注册，HA 可据此发现可视化编辑器。
+import "./editor";
 import "./dialogs/complete-dialog";
 import "./dialogs/delete-dialog";
 import "./dialogs/detail-dialog";
@@ -34,6 +36,15 @@ export class HaChoreCard extends LitElement {
   public setConfig(config: CardConfig): void {
     this.config = config;
     if (config.default_filter) this._filter = config.default_filter;
+  }
+
+  // 告诉 HA 可视化编辑器使用的元素；编辑器已通过顶部副作用导入注册。
+  static getConfigElement(): HTMLElement {
+    return document.createElement("ha-chore-card-editor");
+  }
+
+  static getStubConfig(): CardConfig {
+    return { default_filter: "all", show_summary: true, compact: false };
   }
 
   public getCardSize(): number {
@@ -148,6 +159,15 @@ export class HaChoreCard extends LitElement {
     this._deleteTask = task;
   }
 
+  // 从当前快照派生详情版本标记，供已打开的弹窗在任务数据变化时刷新。
+  private _detailVersion(): string | undefined {
+    const taskId = this._detailTaskId;
+    if (!taskId) return undefined;
+    const task = this._snapshot?.tasks.find((item) => item.task_id === taskId);
+    if (!task) return undefined;
+    return `${task.due_date}|${task.last_completed_at ?? ""}|${task.status}|${task.name}`;
+  }
+
   private _renderFilterButton(filter: Filter, label: string, count: number) {
     return html`
       <button
@@ -229,7 +249,7 @@ export class HaChoreCard extends LitElement {
           : this._error
             ? html`<div class="state error">${this._error}</div>`
             : visible.length === 0
-              ? html`<div class="state">${t(language, "noTasks")}</div>`
+              ? html`<div class="state">${t(language, tasks.length === 0 ? "noTasks" : "noMatches")}</div>`
               : html`<div class="list">${visible.map((task) => this._renderRow(task, language))}</div>`}
         <button class="add" aria-label=${t(language, "addTask")} @click=${this._openCreate}>＋</button>
       </ha-card>
@@ -243,6 +263,7 @@ export class HaChoreCard extends LitElement {
       <ha-chore-detail-dialog
         .hass=${this.hass}
         .taskId=${this._detailTaskId}
+        .version=${this._detailVersion()}
         .open=${Boolean(this._detailTaskId)}
         @closed=${() => (this._detailTaskId = undefined)}
         @edit=${(event: CustomEvent<{ task: TaskSummary }>) => this._openEdit(event.detail.task)}

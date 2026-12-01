@@ -21,6 +21,9 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    env:
+      # 固定时区，保证 todayIso 相关测试不随运行环境漂移。
+      TZ: Asia/Shanghai
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

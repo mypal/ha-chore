@@ -12,6 +12,8 @@ const PAGE_SIZE = 20;
 export class DetailDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) taskId?: string;
+  // 由宿主从快照派生的轻量版本标记；变化时刷新已打开的详情。
+  @property({ attribute: false }) version?: string;
   @property({ attribute: false }) hass?: HassLike;
 
   @state() private _detail?: TaskDetail;
@@ -24,8 +26,9 @@ export class DetailDialog extends LitElement {
   private _apiHass?: HassLike;
   // 请求代次：每次加载自增，晚到的旧响应据此作废。
   private _req = 0;
-  // 已加载的 taskId，用于在本元素内只触发一次首屏加载。
-  private _loadedKey?: string;
+  // 已加载的 taskId 与版本标记，用于在本元素内只触发一次首屏/同版本加载。
+  private _loadedTaskId?: string;
+  private _loadedVersion?: string;
 
   static styles = css`
     .overlay {
@@ -191,20 +194,24 @@ export class DetailDialog extends LitElement {
     footer button:disabled { opacity: 0.6; cursor: default; }
   `;
 
-  // 在渲染前决定是否触发首屏加载：避免在 updated() 中写 state 造成额外更新周期。
+  // 在渲染前决定是否触发加载：避免在 updated() 中写 state 造成额外更新周期。
   // hass 晚于 open/taskId 赋值时，等 hass 就绪后再加载。
+  // 版本标记变化时重新拉取（offset 0），加载期间保留旧数据避免闪空。
   protected willUpdate(): void {
     if (!this.open) {
       // 关闭时作废在途请求，并允许下次打开时重新加载。
       this._req++;
-      this._loadedKey = undefined;
+      this._loadedTaskId = undefined;
+      this._loadedVersion = undefined;
       this._loadingMore = false;
       return;
     }
     if (!this.hass || !this.taskId) return;
-    if (this._loadedKey === this.taskId) return;
-    this._loadedKey = this.taskId;
-    this._detail = undefined;
+    if (this._loadedTaskId === this.taskId && this._loadedVersion === this.version) return;
+    // 切换任务时清空旧详情；仅版本变化时保留现有数据直至新响应到达。
+    if (this._loadedTaskId !== this.taskId) this._detail = undefined;
+    this._loadedTaskId = this.taskId;
+    this._loadedVersion = this.version;
     this._error = "";
     void this._load(0, false, INITIAL_SIZE);
   }

@@ -49,6 +49,35 @@ const snapshot: Snapshot = {
 };
 
 describe("HaChoreCard", () => {
+  it("exposes the config element and a stub config", () => {
+    expect(HaChoreCard.getConfigElement().tagName.toLowerCase()).toBe("ha-chore-card-editor");
+    expect(HaChoreCard.getStubConfig()).toEqual({
+      default_filter: "all",
+      show_summary: true,
+      compact: false,
+    });
+  });
+
+  it("distinguishes an empty list from a filter with no matches", async () => {
+    const { hass, push } = makeHass();
+    const card = await fixture<HaChoreCard>(html`<ha-chore-card .hass=${hass}></ha-chore-card>`);
+    card.setConfig({});
+    await card.updateComplete;
+
+    push({ server_date: "2026-12-01", tasks: [] });
+    await card.updateComplete;
+    expect(card.shadowRoot!.textContent).toContain("还没有任务");
+
+    push({ server_date: "2026-12-01", tasks: [task({ task_id: "soon", days_until_due: 2 })] });
+    await card.updateComplete;
+    card.shadowRoot!.querySelector<HTMLButtonElement>('button[data-filter="overdue"]')!.click();
+    await card.updateComplete;
+
+    const text = card.shadowRoot!.textContent ?? "";
+    expect(text).toContain("没有符合当前筛选的任务");
+    expect(text).not.toContain("还没有任务");
+  });
+
   it("subscribes, sorts overdue first and highlights them", async () => {
     const { hass, push } = makeHass();
     const card = await fixture<HaChoreCard>(html`<ha-chore-card .hass=${hass}></ha-chore-card>`);
@@ -116,5 +145,64 @@ describe("HaChoreCard", () => {
     const dialog = card.shadowRoot!.querySelector("ha-chore-detail-dialog") as any;
     expect(dialog.open).toBe(true);
     expect(dialog.taskId).toBe("late");
+  });
+
+  it("refreshes an open detail when its snapshot version changes", async () => {
+    let current = snapshot;
+    const getCalls: any[] = [];
+    const { hass, push } = makeHass((message) => {
+      if (message.type === "ha_chore/get") {
+        getCalls.push(message);
+        const found = current.tasks.find((item) => item.task_id === message.task_id)!;
+        return {
+          task: found,
+          stats: {
+            total: 0,
+            on_time_rate: null,
+            avg_deviation: null,
+            current_streak: 0,
+            max_overdue: null,
+            avg_interval: null,
+            last_completed_at: found.last_completed_at,
+          },
+          history: [],
+          history_total: 0,
+        };
+      }
+      return {};
+    });
+    const card = await fixture<HaChoreCard>(html`<ha-chore-card .hass=${hass}></ha-chore-card>`);
+    card.setConfig({});
+    await card.updateComplete;
+    push(snapshot);
+    await card.updateComplete;
+
+    card.shadowRoot!.querySelector<HTMLElement>(".task-row .main")!.click();
+    await card.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    const dialog = card.shadowRoot!.querySelector("ha-chore-detail-dialog") as any;
+    expect(getCalls).toHaveLength(1);
+    expect(dialog.shadowRoot!.textContent).toContain("2026-12-08");
+
+    // 快照中到期日与最近完成时间变化后，已打开的详情应重新请求并更新。
+    current = {
+      ...snapshot,
+      tasks: snapshot.tasks.map((item) =>
+        item.task_id === "late"
+          ? { ...item, due_date: "2026-12-10", last_completed_at: "2026-12-01" }
+          : item,
+      ),
+    };
+    push(current);
+    await card.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(getCalls).toHaveLength(2);
+    expect(dialog.shadowRoot!.textContent).toContain("2026-12-10");
+
+    // 相同版本再次推送（新对象、值不变）不得重复请求。
+    push({ ...current, tasks: current.tasks.map((item) => ({ ...item })) });
+    await card.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(getCalls).toHaveLength(2);
   });
 });

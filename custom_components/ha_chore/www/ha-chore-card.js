@@ -6,6 +6,7 @@ const we = {
   week: "7 天内",
   addTask: "新建任务",
   noTasks: "还没有任务，点击 + 创建",
+  noMatches: "没有符合当前筛选的任务",
   complete: "完成",
   cancel: "取消",
   confirm: "确认完成",
@@ -102,6 +103,7 @@ const we = {
   week: "Next 7 days",
   addTask: "New chore",
   noTasks: "No chores yet. Tap + to create one.",
+  noMatches: "No chores match the current filter",
   complete: "Complete",
   cancel: "Cancel",
   confirm: "Complete",
@@ -206,7 +208,7 @@ function se(t, e) {
 function ce(t, e) {
   return t < 0 ? a(e, "earlyDays", { n: -t }) : t > 0 ? a(e, "lateDays", { n: t }) : a(e, "onTime");
 }
-class K {
+class V {
   constructor(e) {
     this.hass = e;
   }
@@ -539,18 +541,18 @@ L.elementStyles = [], L.shadowRootOptions = { mode: "open" }, L[j("elementProper
  */
 const ae = globalThis, fe = (t) => t, Q = ae.trustedTypes, ye = Q ? Q.createPolicy("lit-html", { createHTML: (t) => t }) : void 0, Ce = "$lit$", T = `lit$${Math.random().toFixed(9).slice(2)}$`, Ae = "?" + T, qe = `<${Ae}>`, z = document, B = () => z.createComment(""), W = (t) => t === null || typeof t != "object" && typeof t != "function", ne = Array.isArray, Fe = (t) => ne(t) || typeof t?.[Symbol.iterator] == "function", te = `[ 	
 \f\r]`, U = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ve = /-->/g, ge = />/g, O = RegExp(`>|${te}(?:([^\\s"'>=/]+)(${te}*=${te}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), me = /'/g, be = /"/g, Te = /^(?:script|style|textarea|title)$/i, Ke = (t) => (e, ...s) => ({ _$litType$: t, strings: e, values: s }), d = Ke(1), M = Symbol.for("lit-noChange"), c = Symbol.for("lit-nothing"), $e = /* @__PURE__ */ new WeakMap(), P = z.createTreeWalker(z, 129);
+\f\r"'\`<>=]|("|')|))|$)`, "g"), me = /'/g, be = /"/g, Te = /^(?:script|style|textarea|title)$/i, Ve = (t) => (e, ...s) => ({ _$litType$: t, strings: e, values: s }), d = Ve(1), M = Symbol.for("lit-noChange"), c = Symbol.for("lit-nothing"), $e = /* @__PURE__ */ new WeakMap(), P = z.createTreeWalker(z, 129);
 function Ee(t, e) {
   if (!ne(t) || !t.hasOwnProperty("raw")) throw Error("invalid template strings array");
   return ye !== void 0 ? ye.createHTML(e) : e;
 }
-const Ve = (t, e) => {
+const Ke = (t, e) => {
   const s = t.length - 1, i = [];
   let r, o = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", n = U;
   for (let p = 0; p < s; p++) {
     const h = t[p];
-    let f, v, y = -1, w = 0;
-    for (; w < h.length && (n.lastIndex = w, v = n.exec(h), v !== null); ) w = n.lastIndex, n === U ? v[1] === "!--" ? n = ve : v[1] !== void 0 ? n = ge : v[2] !== void 0 ? (Te.test(v[2]) && (r = RegExp("</" + v[2], "g")), n = O) : v[3] !== void 0 && (n = O) : n === O ? v[0] === ">" ? (n = r ?? U, y = -1) : v[1] === void 0 ? y = -2 : (y = n.lastIndex - v[2].length, f = v[1], n = v[3] === void 0 ? O : v[3] === '"' ? be : me) : n === be || n === me ? n = O : n === ve || n === ge ? n = U : (n = O, r = void 0);
+    let f, g, y = -1, D = 0;
+    for (; D < h.length && (n.lastIndex = D, g = n.exec(h), g !== null); ) D = n.lastIndex, n === U ? g[1] === "!--" ? n = ve : g[1] !== void 0 ? n = ge : g[2] !== void 0 ? (Te.test(g[2]) && (r = RegExp("</" + g[2], "g")), n = O) : g[3] !== void 0 && (n = O) : n === O ? g[0] === ">" ? (n = r ?? U, y = -1) : g[1] === void 0 ? y = -2 : (y = n.lastIndex - g[2].length, f = g[1], n = g[3] === void 0 ? O : g[3] === '"' ? be : me) : n === be || n === me ? n = O : n === ve || n === ge ? n = U : (n = O, r = void 0);
     const A = n === O && t[p + 1].startsWith("/>") ? " " : "";
     o += n === U ? h + qe : y >= 0 ? (i.push(f), h.slice(0, y) + Ce + h.slice(y) + T + A) : h + T + (y === -2 ? p : A);
   }
@@ -561,7 +563,7 @@ class q {
     let r;
     this.parts = [];
     let o = 0, n = 0;
-    const p = e.length - 1, h = this.parts, [f, v] = Ve(e, s);
+    const p = e.length - 1, h = this.parts, [f, g] = Ke(e, s);
     if (this.el = q.createElement(f, i), P.currentNode = this.el.content, s === 2 || s === 3) {
       const y = this.el.content.firstChild;
       y.replaceWith(...y.childNodes);
@@ -569,15 +571,15 @@ class q {
     for (; (r = P.nextNode()) !== null && h.length < p; ) {
       if (r.nodeType === 1) {
         if (r.hasAttributes()) for (const y of r.getAttributeNames()) if (y.endsWith(Ce)) {
-          const w = v[n++], A = r.getAttribute(y).split(T), Y = /([.?@])?(.*)/.exec(w);
+          const D = g[n++], A = r.getAttribute(y).split(T), Y = /([.?@])?(.*)/.exec(D);
           h.push({ type: 1, index: o, name: Y[2], strings: A, ctor: Y[1] === "." ? Ze : Y[1] === "?" ? Je : Y[1] === "@" ? Ge : ee }), r.removeAttribute(y);
         } else y.startsWith(T) && (h.push({ type: 6, index: o }), r.removeAttribute(y));
         if (Te.test(r.tagName)) {
-          const y = r.textContent.split(T), w = y.length - 1;
-          if (w > 0) {
+          const y = r.textContent.split(T), D = y.length - 1;
+          if (D > 0) {
             r.textContent = Q ? Q.emptyScript : "";
-            for (let A = 0; A < w; A++) r.append(y[A], B()), P.nextNode(), h.push({ type: 2, index: ++o });
-            r.append(y[w], B());
+            for (let A = 0; A < D; A++) r.append(y[A], B()), P.nextNode(), h.push({ type: 2, index: ++o });
+            r.append(y[D], B());
           }
         }
       } else if (r.nodeType === 8) if (r.data === Ae) h.push({ type: 2, index: o });
@@ -616,7 +618,7 @@ class Ye {
     for (; h !== void 0; ) {
       if (n === h.index) {
         let f;
-        h.type === 2 ? f = new V(o, o.nextSibling, this, e) : h.type === 1 ? f = new h.ctor(o, h.name, h.strings, this, e) : h.type === 6 && (f = new Qe(o, this, e)), this._$AV.push(f), h = i[++p];
+        h.type === 2 ? f = new K(o, o.nextSibling, this, e) : h.type === 1 ? f = new h.ctor(o, h.name, h.strings, this, e) : h.type === 6 && (f = new Qe(o, this, e)), this._$AV.push(f), h = i[++p];
       }
       n !== h?.index && (o = P.nextNode(), n++);
     }
@@ -627,7 +629,7 @@ class Ye {
     for (const i of this._$AV) i !== void 0 && (i.strings !== void 0 ? (i._$AI(e, i, s), s += i.strings.length - 2) : i._$AI(e[s])), s++;
   }
 }
-class V {
+class K {
   get _$AU() {
     return this._$AM?._$AU ?? this._$Cv;
   }
@@ -673,7 +675,7 @@ class V {
     ne(this._$AH) || (this._$AH = [], this._$AR());
     const s = this._$AH;
     let i, r = 0;
-    for (const o of e) r === s.length ? s.push(i = new V(this.O(B()), this.O(B()), this, this.options)) : i = s[r], i._$AI(o), r++;
+    for (const o of e) r === s.length ? s.push(i = new K(this.O(B()), this.O(B()), this, this.options)) : i = s[r], i._$AI(o), r++;
     r < s.length && (this._$AR(i && i._$AB.nextSibling, r), s.length = r);
   }
   _$AR(e = this._$AA.nextSibling, s) {
@@ -752,13 +754,13 @@ class Qe {
   }
 }
 const Xe = ae.litHtmlPolyfillSupport;
-Xe?.(q, V), (ae.litHtmlVersions ??= []).push("3.3.3");
+Xe?.(q, K), (ae.litHtmlVersions ??= []).push("3.3.3");
 const et = (t, e, s) => {
   const i = s?.renderBefore ?? e;
   let r = i._$litPart$;
   if (r === void 0) {
     const o = s?.renderBefore ?? null;
-    i._$litPart$ = r = new V(e.insertBefore(B(), o), o, void 0, s ?? {});
+    i._$litPart$ = r = new K(e.insertBefore(B(), o), o, void 0, s ?? {});
   }
   return r._$AI(t), r;
 };
@@ -830,7 +832,7 @@ const st = { attribute: !0, type: String, converter: G, reflect: !1, hasChanged:
   }
   throw Error("Unsupported decorator location: " + i);
 };
-function g(t) {
+function v(t) {
   return (e, s) => typeof s == "object" ? it(t, e, s) : ((i, r, o) => {
     const n = r.hasOwnProperty(o);
     return r.constructor.createProperty(o, i), n ? Object.getOwnPropertyDescriptor(r, o) : void 0;
@@ -842,7 +844,7 @@ function g(t) {
  * SPDX-License-Identifier: BSD-3-Clause
  */
 function l(t) {
-  return g({ ...t, state: !0, attribute: !1 });
+  return v({ ...t, state: !0, attribute: !1 });
 }
 function rt(t) {
   const e = new Map(t.map((s, i) => [s.task_id, i]));
@@ -890,18 +892,109 @@ function nt(t, e) {
   const s = Se(t);
   return s.overdue > 0 ? `${a(e, "overdue")} ${s.overdue} · ${a(e, "today")} ${s.today}` : `${a(e, "today")} ${s.today} · ${a(e, "week")} ${s.week}`;
 }
+var lt = Object.defineProperty, dt = Object.getOwnPropertyDescriptor, de = (t, e, s, i) => {
+  for (var r = i > 1 ? void 0 : i ? dt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
+    (n = t[o]) && (r = (i ? n(e, s, r) : n(r)) || r);
+  return i && r && lt(e, s, r), r;
+};
+let F = class extends k {
+  constructor() {
+    super(...arguments), this._config = {};
+  }
+  // 复制调用方配置，避免外部对象后续修改串扰编辑器状态。
+  setConfig(t) {
+    this._config = { ...t };
+  }
+  _update(t) {
+    this._config = { ...this._config, ...t }, this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: this._config },
+        bubbles: !0,
+        composed: !0
+      })
+    );
+  }
+  render() {
+    const t = this.hass?.language;
+    return d`
+      <div class="field">
+        <label>${a(t, "configTitle")}</label>
+        <input
+          class="field-title"
+          type="text"
+          .value=${this._config.title ?? ""}
+          @input=${(e) => this._update({ title: e.target.value })}
+        />
+      </div>
+      <div class="field">
+        <label>${a(t, "configFilter")}</label>
+        <select
+          class="field-filter"
+          .value=${this._config.default_filter ?? "all"}
+          @change=${(e) => this._update({ default_filter: e.target.value })}
+        >
+          <option value="all">${a(t, "all")}</option>
+          <option value="overdue">${a(t, "overdue")}</option>
+          <option value="today">${a(t, "today")}</option>
+          <option value="week">${a(t, "week")}</option>
+        </select>
+      </div>
+      <div class="field checkbox">
+        <input
+          type="checkbox"
+          .checked=${this._config.show_summary !== !1}
+          @change=${(e) => this._update({ show_summary: e.target.checked })}
+        />
+        <span>${a(t, "configSummary")}</span>
+      </div>
+      <div class="field checkbox">
+        <input
+          type="checkbox"
+          .checked=${this._config.compact === !0}
+          @change=${(e) => this._update({ compact: e.target.checked })}
+        />
+        <span>${a(t, "configCompact")}</span>
+      </div>
+    `;
+  }
+};
+F.styles = N`
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 11px; color: var(--secondary-text-color); margin-bottom: 4px; }
+    input[type="text"], select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--divider-color);
+      background: var(--card-background-color);
+      color: var(--primary-text-color);
+      font-size: 12px;
+    }
+    .checkbox { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .checkbox input { width: auto; }
+  `;
+de([
+  v({ attribute: !1 })
+], F.prototype, "hass", 2);
+de([
+  l()
+], F.prototype, "_config", 2);
+F = de([
+  R("ha-chore-card-editor")
+], F);
 function E(t = /* @__PURE__ */ new Date()) {
   return new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 }
-function lt(t) {
+function ct(t) {
   return t === null || Number.isNaN(t) ? "—" : `${Math.round(t * 100)}%`;
 }
-var dt = Object.defineProperty, ct = Object.getOwnPropertyDescriptor, D = (t, e, s, i) => {
-  for (var r = i > 1 ? void 0 : i ? ct(e, s) : e, o = t.length - 1, n; o >= 0; o--)
+var ht = Object.defineProperty, pt = Object.getOwnPropertyDescriptor, C = (t, e, s, i) => {
+  for (var r = i > 1 ? void 0 : i ? pt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
     (n = t[o]) && (r = (i ? n(e, s, r) : n(r)) || r);
-  return i && r && dt(e, s, r), r;
+  return i && r && ht(e, s, r), r;
 };
-let $ = class extends k {
+let x = class extends k {
   constructor() {
     super(...arguments), this.open = !1, this._date = E(), this._showDate = !1, this._nextDue = "", this._busy = !1, this._error = "";
   }
@@ -909,7 +1002,7 @@ let $ = class extends k {
     t.has("open") && this.open && (this._date = E(), this._showDate = !1, this._nextDue = "", this._error = "", this._busy = !1, this._preview());
   }
   _apiInstance() {
-    return !this._api && this.hass && (this._api = new K(this.hass)), this._api;
+    return !this._api && this.hass && (this._api = new V(this.hass)), this._api;
   }
   // 预取完成后下次到期日；失败时留空，由模板展示兜底文案。
   // 记录请求时的日期，晚到的旧响应不得覆盖当前日期的预览。
@@ -987,7 +1080,7 @@ let $ = class extends k {
     `;
   }
 };
-$.styles = N`
+x.styles = N`
     .overlay {
       position: fixed;
       inset: 0;
@@ -1103,37 +1196,37 @@ $.styles = N`
     }
     footer button:disabled { opacity: 0.6; cursor: default; }
   `;
-D([
-  g({ type: Boolean })
-], $.prototype, "open", 2);
-D([
-  g({ attribute: !1 })
-], $.prototype, "task", 2);
-D([
-  g({ attribute: !1 })
-], $.prototype, "hass", 2);
-D([
+C([
+  v({ type: Boolean })
+], x.prototype, "open", 2);
+C([
+  v({ attribute: !1 })
+], x.prototype, "task", 2);
+C([
+  v({ attribute: !1 })
+], x.prototype, "hass", 2);
+C([
   l()
-], $.prototype, "_date", 2);
-D([
+], x.prototype, "_date", 2);
+C([
   l()
-], $.prototype, "_showDate", 2);
-D([
+], x.prototype, "_showDate", 2);
+C([
   l()
-], $.prototype, "_nextDue", 2);
-D([
+], x.prototype, "_nextDue", 2);
+C([
   l()
-], $.prototype, "_busy", 2);
-D([
+], x.prototype, "_busy", 2);
+C([
   l()
-], $.prototype, "_error", 2);
-$ = D([
+], x.prototype, "_error", 2);
+x = C([
   R("ha-chore-complete-dialog")
-], $);
-var ht = Object.defineProperty, pt = Object.getOwnPropertyDescriptor, H = (t, e, s, i) => {
-  for (var r = i > 1 ? void 0 : i ? pt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
+], x);
+var ut = Object.defineProperty, _t = Object.getOwnPropertyDescriptor, H = (t, e, s, i) => {
+  for (var r = i > 1 ? void 0 : i ? _t(e, s) : e, o = t.length - 1, n; o >= 0; o--)
     (n = t[o]) && (r = (i ? n(e, s, r) : n(r)) || r);
-  return i && r && ht(e, s, r), r;
+  return i && r && ut(e, s, r), r;
 };
 let S = class extends k {
   constructor() {
@@ -1143,7 +1236,7 @@ let S = class extends k {
     t.has("open") && this.open && (this._busy = !1, this._error = "");
   }
   _apiInstance() {
-    return !this._api && this.hass && (this._api = new K(this.hass)), this._api;
+    return !this._api && this.hass && (this._api = new V(this.hass)), this._api;
   }
   async _confirm() {
     if (!(!this.task || this._busy)) {
@@ -1235,13 +1328,13 @@ S.styles = N`
     footer button:disabled { opacity: 0.6; cursor: default; }
   `;
 H([
-  g({ type: Boolean })
+  v({ type: Boolean })
 ], S.prototype, "open", 2);
 H([
-  g({ attribute: !1 })
+  v({ attribute: !1 })
 ], S.prototype, "task", 2);
 H([
-  g({ attribute: !1 })
+  v({ attribute: !1 })
 ], S.prototype, "hass", 2);
 H([
   l()
@@ -1252,29 +1345,30 @@ H([
 S = H([
   R("ha-chore-delete-dialog")
 ], S);
-var ut = Object.defineProperty, _t = Object.getOwnPropertyDescriptor, C = (t, e, s, i) => {
-  for (var r = i > 1 ? void 0 : i ? _t(e, s) : e, o = t.length - 1, n; o >= 0; o--)
+var ft = Object.defineProperty, yt = Object.getOwnPropertyDescriptor, w = (t, e, s, i) => {
+  for (var r = i > 1 ? void 0 : i ? yt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
     (n = t[o]) && (r = (i ? n(e, s, r) : n(r)) || r);
-  return i && r && ut(e, s, r), r;
+  return i && r && ft(e, s, r), r;
 };
 const Z = 5, xe = 20;
-let x = class extends k {
+let $ = class extends k {
   constructor() {
     super(...arguments), this.open = !1, this._loading = !1, this._loadingMore = !1, this._error = "", this._busy = !1, this._req = 0;
   }
-  // 在渲染前决定是否触发首屏加载：避免在 updated() 中写 state 造成额外更新周期。
+  // 在渲染前决定是否触发加载：避免在 updated() 中写 state 造成额外更新周期。
   // hass 晚于 open/taskId 赋值时，等 hass 就绪后再加载。
+  // 版本标记变化时重新拉取（offset 0），加载期间保留旧数据避免闪空。
   willUpdate() {
     if (!this.open) {
-      this._req++, this._loadedKey = void 0, this._loadingMore = !1;
+      this._req++, this._loadedTaskId = void 0, this._loadedVersion = void 0, this._loadingMore = !1;
       return;
     }
-    !this.hass || !this.taskId || this._loadedKey !== this.taskId && (this._loadedKey = this.taskId, this._detail = void 0, this._error = "", this._load(0, !1, Z));
+    !this.hass || !this.taskId || this._loadedTaskId === this.taskId && this._loadedVersion === this.version || (this._loadedTaskId !== this.taskId && (this._detail = void 0), this._loadedTaskId = this.taskId, this._loadedVersion = this.version, this._error = "", this._load(0, !1, Z));
   }
   // hass 引用变化时重建 API 实例，避免继续使用旧的连接。
   _apiInstance() {
     if (this.hass)
-      return (!this._api || this._apiHass !== this.hass) && (this._api = new K(this.hass), this._apiHass = this.hass), this._api;
+      return (!this._api || this._apiHass !== this.hass) && (this._api = new V(this.hass), this._apiHass = this.hass), this._api;
   }
   async _load(t, e, s = xe) {
     if (!this.taskId || e && this._loadingMore) return;
@@ -1350,7 +1444,7 @@ let x = class extends k {
                   </div>
                   <div class="metrics">
                     ${this._metric(String(e.stats.total), a(t, "statsCompleted"))}
-                    ${this._metric(lt(e.stats.on_time_rate), a(t, "statsOnTime"))}
+                    ${this._metric(ct(e.stats.on_time_rate), a(t, "statsOnTime"))}
                     ${this._metric(
       e.stats.avg_deviation === null ? "—" : ce(e.stats.avg_deviation, t),
       a(t, "statsAvgDeviation")
@@ -1408,7 +1502,7 @@ let x = class extends k {
     `;
   }
 };
-x.styles = N`
+$.styles = N`
     .overlay {
       position: fixed;
       inset: 0;
@@ -1571,41 +1665,44 @@ x.styles = N`
     footer .danger { color: var(--error-color); }
     footer button:disabled { opacity: 0.6; cursor: default; }
   `;
-C([
-  g({ type: Boolean })
-], x.prototype, "open", 2);
-C([
-  g({ attribute: !1 })
-], x.prototype, "taskId", 2);
-C([
-  g({ attribute: !1 })
-], x.prototype, "hass", 2);
-C([
+w([
+  v({ type: Boolean })
+], $.prototype, "open", 2);
+w([
+  v({ attribute: !1 })
+], $.prototype, "taskId", 2);
+w([
+  v({ attribute: !1 })
+], $.prototype, "version", 2);
+w([
+  v({ attribute: !1 })
+], $.prototype, "hass", 2);
+w([
   l()
-], x.prototype, "_detail", 2);
-C([
+], $.prototype, "_detail", 2);
+w([
   l()
-], x.prototype, "_loading", 2);
-C([
+], $.prototype, "_loading", 2);
+w([
   l()
-], x.prototype, "_loadingMore", 2);
-C([
+], $.prototype, "_loadingMore", 2);
+w([
   l()
-], x.prototype, "_error", 2);
-C([
+], $.prototype, "_error", 2);
+w([
   l()
-], x.prototype, "_busy", 2);
-x = C([
+], $.prototype, "_busy", 2);
+$ = w([
   R("ha-chore-detail-dialog")
-], x);
-var ft = Object.defineProperty, yt = Object.getOwnPropertyDescriptor, _ = (t, e, s, i) => {
-  for (var r = i > 1 ? void 0 : i ? yt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
+], $);
+var vt = Object.defineProperty, gt = Object.getOwnPropertyDescriptor, _ = (t, e, s, i) => {
+  for (var r = i > 1 ? void 0 : i ? gt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
     (n = t[o]) && (r = (i ? n(e, s, r) : n(r)) || r);
-  return i && r && ft(e, s, r), r;
+  return i && r && vt(e, s, r), r;
 };
-const vt = ["一", "二", "三", "四", "五", "六", "日"], gt = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-function mt(t) {
-  return t?.toLowerCase().startsWith("zh") ? vt : gt;
+const mt = ["一", "二", "三", "四", "五", "六", "日"], bt = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function $t(t) {
+  return t?.toLowerCase().startsWith("zh") ? mt : bt;
 }
 let u = class extends k {
   constructor() {
@@ -1636,7 +1733,7 @@ let u = class extends k {
     this._preset = e.preset ?? "monthly", this._interval = e.interval_days ?? 7, this._startDate = e.start_date ?? E(), this._weekdays = e.weekdays ?? [1], this._dayOfMonth = e.day_of_month ?? 1, this._month = e.month ?? 1, this._day = e.day ?? 1;
   }
   _apiInstance() {
-    return !this._api && this.hass && (this._api = new K(this.hass)), this._api;
+    return !this._api && this.hass && (this._api = new V(this.hass)), this._api;
   }
   _draftKey() {
     return JSON.stringify([
@@ -1804,7 +1901,7 @@ let u = class extends k {
   }
   render() {
     if (!this.open) return c;
-    const t = this.hass?.language, e = mt(t);
+    const t = this.hass?.language, e = $t(t);
     return d`
       <div class="overlay" @click=${(s) => s.target === s.currentTarget && this._close()}>
         <div class="dialog" role="dialog" aria-modal="true">
@@ -2248,13 +2345,13 @@ u.styles = N`
     footer button:disabled { opacity: 0.6; cursor: default; }
   `;
 _([
-  g({ type: Boolean })
+  v({ type: Boolean })
 ], u.prototype, "open", 2);
 _([
-  g({ attribute: !1 })
+  v({ attribute: !1 })
 ], u.prototype, "task", 2);
 _([
-  g({ attribute: !1 })
+  v({ attribute: !1 })
 ], u.prototype, "hass", 2);
 _([
   l()
@@ -2343,10 +2440,10 @@ _([
 u = _([
   R("ha-chore-form-dialog")
 ], u);
-var bt = Object.defineProperty, $t = Object.getOwnPropertyDescriptor, b = (t, e, s, i) => {
-  for (var r = i > 1 ? void 0 : i ? $t(e, s) : e, o = t.length - 1, n; o >= 0; o--)
+var xt = Object.defineProperty, kt = Object.getOwnPropertyDescriptor, b = (t, e, s, i) => {
+  for (var r = i > 1 ? void 0 : i ? kt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
     (n = t[o]) && (r = (i ? n(e, s, r) : n(r)) || r);
-  return i && r && bt(e, s, r), r;
+  return i && r && xt(e, s, r), r;
 };
 let m = class extends k {
   constructor() {
@@ -2354,6 +2451,13 @@ let m = class extends k {
   }
   setConfig(t) {
     this.config = t, t.default_filter && (this._filter = t.default_filter);
+  }
+  // 告诉 HA 可视化编辑器使用的元素；编辑器已通过顶部副作用导入注册。
+  static getConfigElement() {
+    return document.createElement("ha-chore-card-editor");
+  }
+  static getStubConfig() {
+    return { default_filter: "all", show_summary: !0, compact: !1 };
   }
   getCardSize() {
     const t = this._snapshot?.tasks.length ?? 0;
@@ -2374,7 +2478,7 @@ let m = class extends k {
     const t = ++this._subToken;
     this._error = "";
     try {
-      const e = await new K(this.hass).subscribe((s) => {
+      const e = await new V(this.hass).subscribe((s) => {
         t === this._subToken && (this._snapshot = s, this._loading = !1);
       });
       if (t !== this._subToken) {
@@ -2418,6 +2522,14 @@ let m = class extends k {
   }
   _openDelete(t) {
     this._completeTask = void 0, this._detailTaskId = void 0, this._formOpen = !1, this._deleteTask = t;
+  }
+  // 从当前快照派生详情版本标记，供已打开的弹窗在任务数据变化时刷新。
+  _detailVersion() {
+    const t = this._detailTaskId;
+    if (!t) return;
+    const e = this._snapshot?.tasks.find((s) => s.task_id === t);
+    if (e)
+      return `${e.due_date}|${e.last_completed_at ?? ""}|${e.status}|${e.name}`;
   }
   _renderFilterButton(t, e, s) {
     return d`
@@ -2484,7 +2596,7 @@ let m = class extends k {
                 `
     )}
             </div>` : c}
-        ${this._loading ? d`<div class="state">${a(t, "loading")}</div>` : this._error ? d`<div class="state error">${this._error}</div>` : r.length === 0 ? d`<div class="state">${a(t, "noTasks")}</div>` : d`<div class="list">${r.map((o) => this._renderRow(o, t))}</div>`}
+        ${this._loading ? d`<div class="state">${a(t, "loading")}</div>` : this._error ? d`<div class="state error">${this._error}</div>` : r.length === 0 ? d`<div class="state">${a(t, e.length === 0 ? "noTasks" : "noMatches")}</div>` : d`<div class="list">${r.map((o) => this._renderRow(o, t))}</div>`}
         <button class="add" aria-label=${a(t, "addTask")} @click=${this._openCreate}>＋</button>
       </ha-card>
       <ha-chore-complete-dialog
@@ -2497,6 +2609,7 @@ let m = class extends k {
       <ha-chore-detail-dialog
         .hass=${this.hass}
         .taskId=${this._detailTaskId}
+        .version=${this._detailVersion()}
         .open=${!!this._detailTaskId}
         @closed=${() => this._detailTaskId = void 0}
         @edit=${(o) => this._openEdit(o.detail.task)}
@@ -2642,10 +2755,10 @@ m.styles = N`
     }
   `;
 b([
-  g({ attribute: !1 })
+  v({ attribute: !1 })
 ], m.prototype, "hass", 2);
 b([
-  g({ attribute: !1 })
+  v({ attribute: !1 })
 ], m.prototype, "config", 2);
 b([
   l()
@@ -2680,97 +2793,6 @@ b([
 m = b([
   R("ha-chore-card")
 ], m);
-var xt = Object.defineProperty, kt = Object.getOwnPropertyDescriptor, de = (t, e, s, i) => {
-  for (var r = i > 1 ? void 0 : i ? kt(e, s) : e, o = t.length - 1, n; o >= 0; o--)
-    (n = t[o]) && (r = (i ? n(e, s, r) : n(r)) || r);
-  return i && r && xt(e, s, r), r;
-};
-let F = class extends k {
-  constructor() {
-    super(...arguments), this._config = {};
-  }
-  // 复制调用方配置，避免外部对象后续修改串扰编辑器状态。
-  setConfig(t) {
-    this._config = { ...t };
-  }
-  _update(t) {
-    this._config = { ...this._config, ...t }, this.dispatchEvent(
-      new CustomEvent("config-changed", {
-        detail: { config: this._config },
-        bubbles: !0,
-        composed: !0
-      })
-    );
-  }
-  render() {
-    const t = this.hass?.language;
-    return d`
-      <div class="field">
-        <label>${a(t, "configTitle")}</label>
-        <input
-          class="field-title"
-          type="text"
-          .value=${this._config.title ?? ""}
-          @input=${(e) => this._update({ title: e.target.value })}
-        />
-      </div>
-      <div class="field">
-        <label>${a(t, "configFilter")}</label>
-        <select
-          class="field-filter"
-          .value=${this._config.default_filter ?? "all"}
-          @change=${(e) => this._update({ default_filter: e.target.value })}
-        >
-          <option value="all">${a(t, "all")}</option>
-          <option value="overdue">${a(t, "overdue")}</option>
-          <option value="today">${a(t, "today")}</option>
-          <option value="week">${a(t, "week")}</option>
-        </select>
-      </div>
-      <div class="field checkbox">
-        <input
-          type="checkbox"
-          .checked=${this._config.show_summary !== !1}
-          @change=${(e) => this._update({ show_summary: e.target.checked })}
-        />
-        <span>${a(t, "configSummary")}</span>
-      </div>
-      <div class="field checkbox">
-        <input
-          type="checkbox"
-          .checked=${this._config.compact === !0}
-          @change=${(e) => this._update({ compact: e.target.checked })}
-        />
-        <span>${a(t, "configCompact")}</span>
-      </div>
-    `;
-  }
-};
-F.styles = N`
-    .field { margin-bottom: 12px; }
-    label { display: block; font-size: 11px; color: var(--secondary-text-color); margin-bottom: 4px; }
-    input[type="text"], select {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--divider-color);
-      background: var(--card-background-color);
-      color: var(--primary-text-color);
-      font-size: 12px;
-    }
-    .checkbox { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-    .checkbox input { width: auto; }
-  `;
-de([
-  g({ attribute: !1 })
-], F.prototype, "hass", 2);
-de([
-  l()
-], F.prototype, "_config", 2);
-F = de([
-  R("ha-chore-card-editor")
-], F);
 const ke = "ha-chore-card";
 window.customCards = window.customCards ?? [];
 window.customCards.some((t) => t.type === ke) || window.customCards.push({
@@ -2780,7 +2802,7 @@ window.customCards.some((t) => t.type === ke) || window.customCards.push({
   preview: !0
 });
 export {
-  K as ChoreApi,
+  V as ChoreApi,
   m as HaChoreCard,
   F as HaChoreCardEditor,
   ce as deviationText,
