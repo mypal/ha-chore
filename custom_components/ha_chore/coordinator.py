@@ -178,3 +178,6 @@ class ChoreCoordinator(DataUpdateCoordinator[dict[str, Task]]):
         for unsubscribe in self._unsub_timers:
             unsubscribe()
         self._unsub_timers.clear()
+        # 基类会设置关闭标记并清理其刷新/卸载回调，必须调用，
+        # 否则真实集成卸载时基类注册的清理会被静默跳过。
+        await super().async_shutdown()

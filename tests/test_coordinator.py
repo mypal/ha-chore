@@ -111,3 +111,17 @@ async def test_evaluate_marks_overdue_and_fires_once(hass):
     await coordinator.async_evaluate(today=date(2026, 12, 1))
     assert len(events) == 1
     assert events[0].data["days_overdue"] == 30
+
+
+async def test_shutdown_cleans_timers_and_base_coordinator(hass):
+    coordinator, _ = await make_coordinator(hass)
+    await coordinator.async_setup()
+
+    assert coordinator._unsub_timers
+    assert coordinator._shutdown_requested is False
+
+    await coordinator.async_shutdown()
+
+    assert coordinator._unsub_timers == []
+    # 覆盖基类清理：async_shutdown 必须调用 super()，置位关闭标记。
+    assert coordinator._shutdown_requested is True
