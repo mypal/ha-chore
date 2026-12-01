@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { deviationText, statusText, t } from "../i18n";
 import type { HassLike, TaskDetail } from "../types";
@@ -16,10 +16,16 @@ export class DetailDialog extends LitElement {
 
   @state() private _detail?: TaskDetail;
   @state() private _loading = false;
+  @state() private _loadingMore = false;
   @state() private _error = "";
   @state() private _busy = false;
 
   private _api?: ChoreApi;
+  private _apiHass?: HassLike;
+  // 请求代次：每次加载自增，晚到的旧响应据此作废。
+  private _req = 0;
+  // 已加载的 taskId，用于在本元素内只触发一次首屏加载。
+  private _loadedKey?: string;
 
   static styles = css`
     .overlay {
@@ -185,45 +191,85 @@ export class DetailDialog extends LitElement {
     footer button:disabled { opacity: 0.6; cursor: default; }
   `;
 
-  protected updated(changed: PropertyValues<this>): void {
-    if (this.open && (changed.has("open") || changed.has("taskId"))) {
-      this._detail = undefined;
-      void this._load(0, false, INITIAL_SIZE);
+  // 在渲染前决定是否触发首屏加载：避免在 updated() 中写 state 造成额外更新周期。
+  // hass 晚于 open/taskId 赋值时，等 hass 就绪后再加载。
+  protected willUpdate(): void {
+    if (!this.open) {
+      // 关闭时作废在途请求，并允许下次打开时重新加载。
+      this._req++;
+      this._loadedKey = undefined;
+      this._loadingMore = false;
+      return;
     }
+    if (!this.hass || !this.taskId) return;
+    if (this._loadedKey === this.taskId) return;
+    this._loadedKey = this.taskId;
+    this._detail = undefined;
+    this._error = "";
+    void this._load(0, false, INITIAL_SIZE);
   }
 
+  // hass 引用变化时重建 API 实例，避免继续使用旧的连接。
   private _apiInstance(): ChoreApi | undefined {
-    if (!this._api && this.hass) this._api = new ChoreApi(this.hass);
+    if (!this.hass) return undefined;
+    if (!this._api || this._apiHass !== this.hass) {
+      this._api = new ChoreApi(this.hass);
+      this._apiHass = this.hass;
+    }
     return this._api;
   }
 
   private async _load(offset: number, append: boolean, limit = PAGE_SIZE): Promise<void> {
     if (!this.taskId) return;
-    this._loading = !append;
+    // 追加加载在按钮刷新前也可能被连点；首个请求未完成时忽略后续点击。
+    if (append && this._loadingMore) return;
+    const api = this._apiInstance();
+    if (!api) return;
+    const taskId = this.taskId;
+    const req = ++this._req;
+    if (append) {
+      this._loadingMore = true;
+    } else {
+      this._loading = true;
+      this._loadingMore = false;
+    }
     this._error = "";
     try {
-      const detail = await this._apiInstance()!.get(this.taskId, offset, limit);
+      const detail = await api.get(taskId, offset, limit);
+      // 旧请求（taskId 切换、关闭或新一轮加载）晚到时直接丢弃。
+      if (req !== this._req) return;
       if (append && this._detail) {
-        this._detail = {
-          ...detail,
-          history: [...this._detail.history, ...detail.history],
-        };
+        // 按 id 去重，避免分页边界重复追加同一条记录。
+        const merged = [...this._detail.history];
+        const seen = new Set(merged.map((entry) => entry.id));
+        for (const entry of detail.history) {
+          if (seen.has(entry.id)) continue;
+          seen.add(entry.id);
+          merged.push(entry);
+        }
+        this._detail = { ...detail, history: merged };
       } else {
         this._detail = detail;
       }
     } catch (err) {
+      if (req !== this._req) return;
       this._error = String(err);
     } finally {
-      this._loading = false;
+      if (req === this._req) {
+        if (append) this._loadingMore = false;
+        else this._loading = false;
+      }
     }
   }
 
   private async _undo(): Promise<void> {
-    if (!this.taskId) return;
+    if (!this.taskId || this._busy) return;
+    const api = this._apiInstance();
+    if (!api) return;
     this._busy = true;
     this._error = "";
     try {
-      await this._apiInstance()!.undoComplete(this.taskId);
+      await api.undoComplete(this.taskId);
       this.dispatchEvent(new CustomEvent("changed"));
       await this._load(0, false, INITIAL_SIZE);
     } catch (err) {
@@ -242,13 +288,14 @@ export class DetailDialog extends LitElement {
   }
 
   private _emitEdit(): void {
-    if (this._detail) {
+    // 只派发与当前 taskId 匹配的详情，避免宿主拿到旧任务。
+    if (this._detail && this._detail.task.task_id === this.taskId) {
       this.dispatchEvent(new CustomEvent("edit", { detail: { task: this._detail.task } }));
     }
   }
 
   private _emitDelete(): void {
-    if (this._detail) {
+    if (this._detail && this._detail.task.task_id === this.taskId) {
       this.dispatchEvent(new CustomEvent("delete", { detail: { task: this._detail.task } }));
     }
   }
@@ -328,7 +375,7 @@ export class DetailDialog extends LitElement {
                         )}
                       </ol>`}
                   ${detail.history.length < detail.history_total
-                    ? html`<button class="load-more" ?disabled=${this._loading} @click=${() => this._load(detail.history.length, true, PAGE_SIZE)}>
+                    ? html`<button class="load-more" ?disabled=${this._loadingMore} @click=${() => this._load(detail.history.length, true, PAGE_SIZE)}>
                         ${detail.history.length <= INITIAL_SIZE ? t(language, "viewAll") : t(language, "loadMore")}
                       </button>`
                     : nothing}
