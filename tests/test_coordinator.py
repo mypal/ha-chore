@@ -1,6 +1,8 @@
 from datetime import UTC, date, datetime
 
 from freezegun import freeze_time
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState
 
 from custom_components.ha_chore.const import EVENT_COMPLETED, EVENT_DUE, EVENT_OVERDUE
 from custom_components.ha_chore.coordinator import ChoreCoordinator
@@ -26,6 +28,7 @@ def make_settings(**overrides) -> Settings:
 
 
 async def make_coordinator(hass, settings=None):
+    await hass.config.async_set_time_zone("UTC")
     store = ChoreStore(hass)
     manager = ChoreManager({}, Reminders(before_days=(7, 1), overdue_days=(1,)))
     coordinator = ChoreCoordinator(hass, store, manager, settings or make_settings())
@@ -88,11 +91,97 @@ async def test_startup_suppresses_overdue_when_disabled(hass):
     events = []
     hass.bus.async_listen(EVENT_OVERDUE, lambda event: events.append(event))
 
-    await coordinator.async_setup()
+    with freeze_time("2026-12-01 09:00:00+00:00"):
+        await coordinator.async_setup()
     assert events == []
     assert "overdue:1" in task.notified.keys
     # 注销 async_setup 注册的定时器，避免测试收尾时残留 timer。
     await coordinator.async_shutdown()
+
+
+async def test_setup_defers_evaluation_until_ha_started(hass):
+    coordinator, _ = await make_coordinator(hass)
+    task = await coordinator.manager.async_create(
+        name="芦丁鸡补粮",
+        icon="mdi:bird",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        due_date="2026-12-01",
+        now=NOW,
+    )
+    events = []
+    hass.bus.async_listen(EVENT_DUE, lambda event: events.append(event))
+
+    hass.state = CoreState.starting
+    try:
+        with freeze_time("2026-12-01 09:00:00+00:00"):
+            await coordinator.async_setup()
+            assert events == []
+            assert "due" not in task.notified.keys
+
+            hass.state = CoreState.running
+            hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+            await hass.async_block_till_done()
+    finally:
+        hass.state = CoreState.running
+        await coordinator.async_shutdown()
+
+    assert len(events) == 1
+    assert events[0].data["name"] == "芦丁鸡补粮"
+    assert "due" in task.notified.keys
+
+
+async def test_setup_skips_evaluation_before_check_time(hass):
+    coordinator, _ = await make_coordinator(hass)
+    await hass.config.async_set_time_zone("Asia/Shanghai")
+    task = await coordinator.manager.async_create(
+        name="芦丁鸡补粮",
+        icon="mdi:bird",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        due_date="2026-12-01",
+        now=NOW,
+    )
+    events = []
+    hass.bus.async_listen(EVENT_DUE, lambda event: events.append(event))
+
+    try:
+        with freeze_time("2026-12-01 02:27:00+08:00"):
+            await coordinator.async_setup()
+        assert events == []
+        assert "due" not in task.notified.keys
+
+        with freeze_time("2026-12-01 09:00:00+08:00"):
+            await coordinator._handle_check(datetime(2026, 12, 1, 1, 0, tzinfo=UTC))
+        assert len(events) == 1
+        assert events[0].data["name"] == "芦丁鸡补粮"
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_shutdown_unsubscribes_pending_started_listener(hass):
+    coordinator, _ = await make_coordinator(hass)
+    await coordinator.manager.async_create(
+        name="芦丁鸡补粮",
+        icon="mdi:bird",
+        recurrence={"type": "after_completion", "interval_days": 7},
+        due_date="2026-12-01",
+        now=NOW,
+    )
+    events = []
+    hass.bus.async_listen(EVENT_DUE, lambda event: events.append(event))
+
+    hass.state = CoreState.starting
+    try:
+        with freeze_time("2026-12-01 09:00:00+00:00"):
+            await coordinator.async_setup()
+            await coordinator.async_shutdown()
+
+            hass.state = CoreState.running
+            hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+            await hass.async_block_till_done()
+    finally:
+        hass.state = CoreState.running
+
+    assert events == []
 
 
 async def test_evaluate_marks_overdue_and_fires_once(hass):

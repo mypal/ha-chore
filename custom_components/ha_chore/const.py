@@ -1,7 +1,7 @@
 """周期任务集成的常量。"""
 
 DOMAIN = "ha_chore"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 STORAGE_KEY = "ha_chore.tasks"
 STORAGE_VERSION = 1

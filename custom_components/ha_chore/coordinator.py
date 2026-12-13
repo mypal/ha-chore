@@ -5,7 +5,8 @@ import logging
 from datetime import date, datetime
 from typing import Any
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 from homeassistant.helpers.event import async_track_time_change
@@ -53,7 +54,32 @@ class ChoreCoordinator(DataUpdateCoordinator[dict[str, Task]]):
     async def async_setup(self) -> None:
         await self.async_refresh()
         self._register_timers()
-        await self.async_evaluate(startup=True)
+        if self.hass.state is CoreState.running:
+            await self._async_evaluate_on_startup()
+        else:
+            # HA 尚未完全启动时，自动化集成可能还未注册监听，延后到 STARTED 再评估。
+            self._unsub_timers.append(
+                self.hass.bus.async_listen_once(
+                    EVENT_HOMEASSISTANT_STARTED,
+                    self._handle_ha_started,
+                )
+            )
+
+    def _is_past_check_time(self, now: datetime) -> bool:
+        return (now.hour, now.minute) >= (
+            self.settings.check_hour,
+            self.settings.check_minute,
+        )
+
+    async def _handle_ha_started(self, _event: Event) -> None:
+        await self._async_evaluate_on_startup()
+
+    async def _async_evaluate_on_startup(self) -> None:
+        now = dt_util.now()
+        # 当天尚未到达配置的每日检查时间时，启动不提前补发，交由定时检查触发。
+        if not self._is_past_check_time(now):
+            return
+        await self.async_evaluate(startup=True, today=now.date())
 
     async def _async_update_data(self) -> dict[str, Task]:
         return dict(self.manager.tasks)
